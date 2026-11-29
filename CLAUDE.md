@@ -10,6 +10,7 @@ Personas come from the `prism` plugin and are available in every project.
 
 - Understanding existing code, tracing a flow, "how does X work", asking for a
   diagram → **`prism:code-analyst`**
+- Building a feature, implementing a ticket, fixing a non-UI bug → **`prism:feature-builder`**
 - What to test, coverage gaps, writing or fixing automation → **`prism:qe-strategist`**
 - Reviewing finished work before it ships, "is this safe", risk assessment
   → **`prism:risk-auditor`**
