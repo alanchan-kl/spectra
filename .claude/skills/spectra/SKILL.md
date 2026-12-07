@@ -1,12 +1,12 @@
 ---
 name: spectra
-description: Playbook for the "spectra" QA automation framework — a TypeScript pnpm monorepo at C:\Users\Alan Chan\Workspace\spectra covering web E2E + API (Playwright + playwright-bdd / Gherkin), mobile (Maestro, iOS+Android), and performance (k6), with Allure + Grafana reporting. Use whenever working in the spectra project: running tests, adding test cases, driving the local Android/Maestro emulator setup, the unified Allure report, or troubleshooting env/PATH issues. Loads full project context so it need not be re-derived.
+description: Playbook for the "spectra" QA automation framework — a TypeScript pnpm monorepo (the `spectra` folder of the workspace) covering web E2E + API (Playwright + playwright-bdd / Gherkin), mobile (Maestro, iOS+Android), and performance (k6), with Allure + Grafana reporting. Use whenever working in the spectra project: running tests, adding test cases, driving the local Android/Maestro emulator setup, the unified Allure report, or troubleshooting env/PATH issues. Loads full project context so it need not be re-derived.
 ---
 
 # Spectra — QA Automation Framework Playbook
 
 Unified test framework. **Everything in the stack is free/open source.** Project root:
-`C:\Users\Alan Chan\Workspace\spectra` (open THIS folder as the VS Code workspace root,
+the `spectra` folder (open THIS folder as the VS Code workspace root,
 and run `pnpm` from inside it).
 
 ## Stack & layers
@@ -22,7 +22,7 @@ and run `pnpm` from inside it).
 | Perf reporting | self-hosted Grafana + InfluxDB (docker-compose) | — | — |
 
 Monorepo: pnpm workspaces + Turborepo. CI: GitHub Actions (`.github/workflows/`).
-Plan: `C:\Users\Alan Chan\.claude\plans\im-a-software-qa-shimmering-pebble.md`.
+Plan: kept outside the repo, in the local Claude plans folder (`im-a-software-qa-shimmering-pebble.md`).
 
 ## Repo layout
 ```

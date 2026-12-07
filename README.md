@@ -64,3 +64,7 @@ packages/
 ```
 
 See the full design in `.claude/plans/im-a-software-qa-shimmering-pebble.md`.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).

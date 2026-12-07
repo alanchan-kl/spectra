@@ -2,6 +2,7 @@
   "name": "spectra",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Spectra — unified QA automation framework: web, mobile, API, and performance testing in one place.",
   "packageManager": "pnpm@11.6.0",
   "engines": {
