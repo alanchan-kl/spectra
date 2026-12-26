@@ -38,6 +38,8 @@ export class Player {
   readonly failed: string[] = [];
   /** Requests to anywhere but the game, while watched. */
   readonly foreign: string[] = [];
+  /** Scratch values a scenario's steps share (a save before taps, the wish made, …). */
+  readonly memo: Record<string, unknown> = {};
   /** The Journal epilogue a step opened: [secret, ending]. */
   openedEpilogue?: [string, string];
   /** What each night showed, when `playToEnding` records it (`recordNights`). */

@@ -23,6 +23,8 @@ export function lanternreachProjects(baseURL: string | undefined): Project[] {
   return SIZES.map(({ name, viewport }) => ({
     name,
     testDir,
+    // Screenshot scenarios are reviewed at the main size only (the old suite skipped them at 360).
+    grepInvert: name === 'lanternreach-390' ? undefined : /@only-390/,
     // The game's own suite allowed 60 s: real-speed days on software WebGL are slow.
     timeout: 60_000,
     expect: { timeout: 10_000 },

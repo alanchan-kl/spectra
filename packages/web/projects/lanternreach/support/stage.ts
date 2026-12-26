@@ -56,3 +56,19 @@ export async function strollRecord(
         .__stroll,
   );
 }
+
+/** One person's button sits over their feet at `p` (design px). */
+export async function expectButtonAt(
+  day: DayPage,
+  id: string,
+  p: { x: number; y: number },
+): Promise<void> {
+  const view = day['page'].viewportSize()!;
+  const f = frame.computeFrame(view.width, view.height);
+  const { HIT } = staging;
+  const want = frame.toScreenRect(f, { x: p.x + HIT.x, y: p.y + HIT.y, w: HIT.w, h: HIT.h });
+  const origin = (await day.world.boundingBox())!;
+  const box = (await day.townsperson(id).boundingBox())!;
+  expect(Math.abs(box.x - origin.x - want.left), `${id} left`).toBeLessThanOrEqual(1);
+  expect(Math.abs(box.y - origin.y - want.top), `${id} top`).toBeLessThanOrEqual(1);
+}

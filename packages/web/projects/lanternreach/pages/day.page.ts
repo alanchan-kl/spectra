@@ -38,6 +38,26 @@ export class DayPage extends BasePage {
   readonly people = this.all('button', 'townsperson-');
   readonly cards = this.all('button', 'card-');
 
+  readonly wishToast = this.text('wish');
+  readonly props = this.all('button', 'prop-');
+
+  prop(name: string): Locator {
+    return this.button(`prop-${name}`);
+  }
+
+  /** A `data-*` value the town reports about itself (event, dressing, patrol, ambient, propfx). */
+  async worldData(key: string): Promise<string | undefined> {
+    return this.world.evaluate((el, k) => (el as HTMLElement).dataset[k], key);
+  }
+
+  /** Where Bram's patrol is now, in design px. */
+  async patrolPoint(): Promise<{ x: number; y: number }> {
+    return this.world.evaluate((el) => {
+      const d = (el as HTMLElement).dataset;
+      return { x: Number(d['patrolX']), y: Number(d['patrolY']) };
+    });
+  }
+
   readonly namePlates = this.all('label', 'name-');
 
   namePlate(id: string): Locator {
@@ -75,7 +95,7 @@ export class DayPage extends BasePage {
   }
 
   /** A notebook entry: `notebookItem('hint', 'rosa')` is `item-notebook-hint-rosa`. */
-  notebookItem(kind: 'hint' | 'tip' | 'clue', id: string): Locator {
+  notebookItem(kind: 'hint' | 'tip' | 'clue' | 'person', id: string): Locator {
     return this.byId('item', `notebook-${kind}-${id}`);
   }
 
