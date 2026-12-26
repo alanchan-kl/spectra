@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Lanternreach's 118 browser tests and its Android smoke flow run in spectra as a nightly
+**Goal:** Lanternreach's 119 browser tests and its Android smoke flow run in spectra as a nightly
 regression. Spectra is reorganised into a common tier and per-project tiers, with one
 identifier standard.
 
@@ -57,8 +57,48 @@ identifier standard.
   days.
 - Removed: the saucedemo web demo and the Sauce Labs mobile demo. Kept, run by hand: the API demo
   and the k6 demo. The nightly schedules of the demo workflows are removed.
-- Parity target: today's suite gives 236 runs, 234 passed and 2 skipped (the props screenshots run
+- Parity target: today's suite gives 236 runs, 236 passed and 2 skipped (the props screenshots run
   at 390 only).
+
+## Test organisation: by game module (owner request, 2026-12-26)
+
+With 236 runs, the files are grouped by **what part of the game they test**, not by the old spec
+files (which mixed modules: `day.spec` held events, hints and the notebook, and `full-run` held
+endings and the Journal). Each folder is a module, and each `.feature` file is one capability in it:
+
+```
+projects/lanternreach/features/
+  onboarding/        begin.feature, first-time.feature, guided-path.feature
+  day/               morning-events.feature, talk-and-hints.feature, notebook.feature, whisper.feature
+  night/             night-log.feature, meters.feature
+  endings/           endings.feature, grade-and-checklist.feature, epilogues-and-badges.feature
+  journal/           journal.feature
+  save/              save-and-resume.feature, bad-saves.feature
+  town/              town-scenes.feature, props-and-wish.feature, stroll-and-patrol.feature
+  quality/           layout-390.feature, layout-360.feature (or one layout.feature with outlines),
+                     reduced-motion.feature, offline-and-install.feature, sound.feature
+```
+
+- **steps/ and pages/ mirror the modules** (`steps/day.steps.ts`, `pages/day.page.ts`), so the file
+  for a failing step is found by the module name.
+- **Tags in two dimensions** on every feature:
+  - the module: `@onboarding @day @night @endings @journal @save @town @quality`;
+  - the kind: `@smoke` (a handful of scenarios, a few minutes), `@regression` (everything),
+    `@layout`, `@a11y`, `@visual`, `@slow`.
+  
+  So `--grep @day` runs one module, and `--grep @smoke` runs a quick check.
+- **Allure groups the same way.** The base fixture's `_bddLabels` sets:
+  - Allure `epic` = the module folder;
+  - `feature` = the Feature name;
+  - `story` = the Scenario.
+  
+  The report's Behaviors tab then reads as Module → Capability → Scenario.
+- **A `features/README.md`** lists the modules, what each covers, and the tag list. It is the map
+  for anyone adding a scenario: find the module, add the scenario to its capability file, reuse
+  its steps.
+- `MAPPING.md` gains a column for the new module, so each old test shows where it went.
+- Spectra's other projects follow the same rule (module folders, two tag dimensions), written into
+  the spectra playbook in Task 13.
 
 ## Review Focus
 
@@ -145,7 +185,7 @@ the game first. Today's tests and flow find these without a test id:
 
 - [ ] **Step 1:** In the game, add the ids. Run `npm run gate`. Expected: pass.
 - [ ] **Step 2:** Run today's `e2e` suite with `.world` replaced by `section-world` in
-  `e2e/support/ui.ts` and the specs. Expected: 234 passed, 2 skipped. This proves the new ids
+  `e2e/support/ui.ts` and the specs. Expected: 236 passed, 2 skipped. This proves the new ids
   without changing behaviour; the old suite is deleted in Task 13 anyway.
 - [ ] **Step 3: Commit** on `chore/selector-standard` in lanternreach:
   `chore: test ids for the town canvas and every tested element (prism test-selectors 0.14)`.
@@ -322,7 +362,7 @@ Feature: Begin and the Journal
 
 **Interfaces:**
 - `MAPPING.md` has one table row per old test: `old file | old test title | feature | scenario`.
-  It is built from `npx playwright test --list --reporter=json` in `GAME_DIR` (118 titles).
+  It is built from `npx playwright test --list --reporter=json` in `GAME_DIR` (119 titles).
 - `parity.ts` reads `MAPPING.md` and the spectra `--list` JSON for the `lanternreach-390` project.
   It fails, naming the rows, when:
   - an old title has no row;
@@ -333,8 +373,8 @@ Feature: Begin and the Journal
 
 - [ ] **Step 1:** Generate `MAPPING.md` with every old title and an empty scenario column, except
   the Task 3 scenario.
-- [ ] **Step 2:** Run `pnpm parity:lanternreach`. Expected: FAIL, `parity: 1/118 mapped`, listing
-  117 unmapped titles (Review Focus 4).
+- [ ] **Step 2:** Run `pnpm parity:lanternreach`. Expected: FAIL, `parity: 1/119 mapped`, listing
+  118 unmapped titles (Review Focus 4).
 - [ ] **Step 3: Commit** `test(lanternreach): parity map and check`.
 
 ### Tasks 5–9: Port the suite, one area per task
@@ -360,16 +400,21 @@ Each task's steps are:
   `pnpm parity:lanternreach`, which should show the count rising by this task's tests.
 - **Step 4:** Commit `test(lanternreach): port <area>`.
 
-| Task | Old files (tests) | Features / tag |
-|---|---|---|
-| 5 | begin-journal (5), persistence (8), offline (2), sound (2) | `begin-journal`, `persistence`, `offline`, `sound` / `@start @save @offline @sound` |
-| 6 | day (13), night-log (7), reduced-motion (3) | `day`, `night-log`, `reduced-motion` / `@day @night @motion` |
-| 7 | full-run (9), guided (5), collection (5) | `full-run`, `guided`, `collection` / `@run @guided @collection`, with `@slow` on real-speed scenarios (`test.slow()` equivalent: a tag mapped to a 3× timeout in the config) |
-| 8 | layout (21) | `layout` / `@layout`. Uses the common `screen` steps and `common/support/audit.ts`. Layout checks loop over screens in one step |
-| 9 | events-visual (7), props (7) | `events-visual`, `props` / `@visual`. Screenshots attached with `testInfo.attach`. The 390-only skips stay (`@only-390`) |
+Batches follow the **modules** of "Test organisation". An old test goes to the module it
+checks, whichever old file it came from (the `MAPPING.md` module column records it):
 
-After Task 9, `pnpm parity:lanternreach` prints `parity: 118/118 mapped`, and `pnpm
-test:lanternreach` gives 234 passed and 2 skipped.
+| Task | Modules (folders) | Mostly from old files |
+|---|---|---|
+| 5 | `onboarding/`, `save/`, `quality/` offline and sound | begin-journal, guided, persistence, offline, sound |
+| 6 | `day/`, `night/`, `quality/` reduced-motion | day, night-log, reduced-motion |
+| 7 | `endings/`, `journal/` | full-run, collection, begin-journal |
+| 8 | `quality/` layout | layout (21). Uses the common `screen` steps and `common/support/audit.ts`; layout checks loop over screens in one step |
+| 9 | `town/` | events-visual, props. Screenshots attached with `testInfo.attach`; the 390-only skips stay (`@only-390`) |
+
+`@slow` on real-speed scenarios maps to a 3× timeout in the config (the old `test.slow()`).
+
+After Task 9, `pnpm parity:lanternreach` prints `parity: 119/119 mapped`, and `pnpm
+test:lanternreach` gives 236 passed and 2 skipped.
 
 ### Task 10: Mobile: the Lanternreach flow, demo flows removed
 
@@ -444,7 +489,7 @@ test:lanternreach` gives 234 passed and 2 skipped.
 - [ ] **Owner step:** approve pushing `feat/lanternreach-regression` and merging it to spectra's
   default branch. Schedules only run from the default branch.
 - [ ] Trigger `lanternreach-regression` by hand. Expected:
-  - web green, 234 passed and 2 skipped across shards;
+  - web green, 236 passed and 2 skipped across shards;
   - mobile green;
   - the Pages site shows `/web/` and `/mobile/`.
   

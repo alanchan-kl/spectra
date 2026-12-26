@@ -18,7 +18,7 @@ How Lanternreach is tested today (repo `alanchan-kl/lanternreach`, private):
 
 - **Unit tests (307, Vitest).** Run on every push to master: Cloudflare Workers Builds runs
   `npm run gate` before it deploys, and a failure stops the deploy. Unchanged by this work.
-- **Browser tests (13 files, 118 tests × 2 phone sizes = 236 runs: 234 passed, 2 skipped).**
+- **Browser tests (13 files, 119 tests × 2 phone sizes = 238 runs: 236 passed, 2 skipped).**
   Playwright, in Lanternreach's GitHub CI on pull requests (~16 min) or by hand.
 - **Android smoke flow (1 Maestro flow).** By hand on the emulator; last passed on v1.
 
@@ -217,7 +217,7 @@ ships with this work so both sides agree from the start.
   a `webServer` running the checked-out game's `npm run preview`, 2 workers, 1 retry on CI.
 - Spectra moves to Playwright 1.66 (the game's version); playwright-bdd stays ≥9. Jobs that build
   the game use Node 24.
-- Each of the 118 tests maps to one scenario or one Scenario Outline row; the plan carries the
+- Each of the 119 tests maps to one scenario or one Scenario Outline row; the plan carries the
   mapping table. Loops over every screen or townsperson stay one scenario with a looping step.
 - Tags: `@lanternreach` plus `@layout`, `@offline`, `@slow`, `@visual`. Screenshots that `props`
   and `events-visual` save are attached to Allure, as now.
@@ -254,7 +254,7 @@ ships with this work so both sides agree from the start.
 ## Parity before Lanternreach deletes anything
 
 - The spectra suite, run locally against the same Lanternreach commit, passes the same runs
-  (234 passed, 2 skipped, or the mapped equivalent).
+  (236 passed, 2 skipped, or the mapped equivalent).
 - A deliberately broken checkout (for example one epilogue changed) turns it red in the same places
   as the old suite.
 - One nightly run on CI is green, with web and mobile in the Pages report.
