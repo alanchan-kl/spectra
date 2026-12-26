@@ -116,6 +116,14 @@ export class DayPage extends BasePage {
     await this.waitForStroll();
   }
 
+  /**
+   * The town has loaded its sprites and drawn its first frame. Software WebGL under parallel load
+   * can take far longer than the usual 10 s, so this allows the same 60 s as the stroll.
+   */
+  async waitForTown(): Promise<void> {
+    await expect(this.world).toHaveAttribute('data-status', 'ready', { timeout: 60_000 });
+  }
+
   /** Software WebGL on CI can draw ~1 frame a second, so the 3 s stroll may take far longer. */
   async waitForStroll(): Promise<void> {
     await expect(this.world).toHaveAttribute('data-stroll', 'done', { timeout: 60_000 });
@@ -146,7 +154,7 @@ export class DayPage extends BasePage {
    * Falls back to the keyboard when the button is fully covered at this size.
    */
   async tapProp(name: string): Promise<'tap' | 'key'> {
-    await expect(this.world).toHaveAttribute('data-status', 'ready');
+    await this.waitForTown();
     const button = this.button(`prop-${name}`);
     const pt = await button.evaluate((el) => {
       const r = el.getBoundingClientRect();

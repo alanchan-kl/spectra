@@ -193,7 +193,7 @@ Given('my saved game is on day 3 of seed 1, without the proof', async ({ player 
 // The morning stroll
 
 Then('the town has been drawn with nobody walking', async ({ player }) => {
-  await expect(player.day.world).toHaveAttribute('data-status', 'ready');
+  await player.day.waitForTown();
   await expect(player.day.world).toHaveAttribute('data-stroll', 'done');
 });
 

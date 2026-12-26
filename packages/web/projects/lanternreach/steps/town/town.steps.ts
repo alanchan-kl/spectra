@@ -59,7 +59,7 @@ Given(
 
 Given('I have returned to the game, with the town drawn', async ({ player }) => {
   await player.returnToGame();
-  await expect(player.day.world).toHaveAttribute('data-status', 'ready');
+  await player.day.waitForTown();
 });
 
 // What the town shows

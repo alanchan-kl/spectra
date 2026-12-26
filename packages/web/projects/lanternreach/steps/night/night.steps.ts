@@ -21,7 +21,7 @@ Given('the game clock is under test control', async ({ page }) => {
  * world's ticker, which a paused clock stops), then pauses just before the whisper.
  */
 Given('I have begun day 1 and the clock is paused', async ({ player, page }) => {
-  await expect(player.day.world).toHaveAttribute('data-status', 'ready');
+  await player.day.waitForTown();
   await player.day.expectDay(1);
   await player.day.beginTheDay();
   await page.clock.pauseAt(new Date(Date.now() + 60_000));

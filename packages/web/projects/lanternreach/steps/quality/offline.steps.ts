@@ -8,7 +8,7 @@ Given('I have played once online until the game was stored offline', async ({ pl
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
   await player.returnToGame();
-  await expect(player.day.world).toHaveAttribute('data-status', 'ready');
+  await player.day.waitForTown();
 });
 
 Given('I have gone offline and returned to the game', async ({ player, context }) => {
@@ -19,7 +19,7 @@ Given('I have gone offline and returned to the game', async ({ player, context }
 });
 
 Then('the town has been drawn', async ({ player }) => {
-  await expect(player.day.world).toHaveAttribute('data-status', 'ready');
+  await player.day.waitForTown();
 });
 
 Then('the {string} font is loaded', async ({ page }, family: string) => {
