@@ -16,6 +16,7 @@ Feature: Offline play
     And the town has been drawn
     And the "Pixelify Sans" font is loaded
 
+  @slow
   Scenario: A whole run plays offline and saves as it goes
     Given I have gone offline and returned to the game
     When I play the run to its ending
