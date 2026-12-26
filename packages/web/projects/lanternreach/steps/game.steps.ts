@@ -76,8 +76,20 @@ Then('the day screen is shown', async ({ player }) => {
   await expect(player.day.screen).toBeVisible();
 });
 
-Then('I am on day {int} of 4', async ({ player }, day: number) => {
-  await player.day.expectDay(day);
+Then('I am on day {int} of {int}', async ({ player }, day: number, of: number) => {
+  await player.day.expectDay(day, of);
+});
+
+When('I begin the day', async ({ player }) => {
+  await player.day.beginTheDay();
+});
+
+Given('I have begun the day', async ({ player }) => {
+  await player.day.beginTheDay();
+});
+
+Then('the ending screen is shown', async ({ player }) => {
+  await expect(player.ending.screen).toBeVisible();
 });
 
 Then('both meters are empty', async ({ player }) => {

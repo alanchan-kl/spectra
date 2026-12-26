@@ -32,6 +32,11 @@ export class Player {
   plan?: Replay;
   /** Requests that failed since `watchFailedRequests` (offline play). */
   readonly failed: string[] = [];
+  /** What each night showed, when `playToEnding` records it (`recordNights`). */
+  readonly nights: { hops: number; doubt: string; suspicion: string; save: GameState }[] = [];
+  recordNights = false;
+  /** The day whose night is (or was last) on screen. */
+  nightDay = 0;
   private prepared = false;
 
   constructor(readonly page: Page) {
@@ -75,10 +80,19 @@ export class Player {
     await expect(this.title.screen).toBeVisible();
   }
 
-  /** Reload and tap Begin, as a returning player does. */
+  /** Reload (or first load) and tap Begin, as a returning player does. */
   async returnToGame(): Promise<void> {
-    await this.page.reload();
+    if (this.page.url() === 'about:blank') await this.open();
+    else await this.page.reload();
     await this.title.begin();
+  }
+
+  /** Start every page load with this game already saved (a crafted state, not a played one). */
+  async presetSave(game: GameState): Promise<void> {
+    await this.page.addInitScript(
+      ([k, v]) => localStorage.setItem(k!, v!),
+      [SAVE_KEY, JSON.stringify(game)],
+    );
   }
 
   async startRun(): Promise<void> {
@@ -91,13 +105,33 @@ export class Player {
   async playDay(step: Step): Promise<void> {
     await this.day.expectDay(step.day);
     await this.day.beginTheDay();
+    await this.whisper(step);
+  }
+
+  /** Whisper as `step` says (the day has begun); ends on the night. */
+  async whisper(step: Step): Promise<void> {
     await this.day.whisper(step);
     await expect(this.night.screen).toBeVisible();
+    this.nightDay = step.day;
+  }
+
+  /** The engine's record of the night on screen. */
+  get currentNight() {
+    return this.run.afterWhisper[this.nightDay - 1]!.lastNight!;
   }
 
   async playToEnding(plan: Replay = this.run): Promise<void> {
     for (const step of plan.steps) {
       await this.playDay(step);
+      if (this.recordNights) {
+        await expect(this.night.hops.first()).toBeVisible();
+        this.nights.push({
+          hops: await this.night.hops.count(),
+          doubt: (await this.day.doubt.textContent()) ?? '',
+          suspicion: (await this.day.suspicion.textContent()) ?? '',
+          save: await this.readSave(),
+        });
+      }
       await this.night.continue();
     }
     await expect(this.ending.screen).toBeVisible();

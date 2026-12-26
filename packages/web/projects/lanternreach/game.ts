@@ -22,4 +22,8 @@ export const badges = await load<typeof import('@lanternreach/app/badges')>('app
 export const store = await load<typeof import('@lanternreach/app/store')>('app/store.ts');
 export const explain = await load<typeof import('@lanternreach/app/explain')>('app/explain.ts');
 
+/** Where people stand and how the town is framed on screen (tap targets sit over them). */
+export const frame = await load<typeof import('@lanternreach/world/frame')>('world/frame.ts');
+export const staging = await load<typeof import('@lanternreach/world/staging')>('world/staging.ts');
+
 export { GAME_DIR };

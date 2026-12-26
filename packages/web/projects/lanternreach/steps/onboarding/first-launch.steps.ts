@@ -45,14 +45,6 @@ Given('I chose {string} on first launch', async ({ player }, choice: Choice) => 
   await choose(player, choice);
 });
 
-When('I begin the day', async ({ player }) => {
-  await player.day.beginTheDay();
-});
-
-Given('I have begun the day', async ({ player }) => {
-  await player.day.beginTheDay();
-});
-
 /** Who the guided game wants the player to talk to on day 1, from the engine. */
 function pointerTarget(player: import('../../support/player').Player): string {
   return engine.pointerTarget(player.run.afterBegin[0]!)!;

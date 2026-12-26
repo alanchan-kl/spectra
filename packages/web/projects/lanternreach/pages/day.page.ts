@@ -32,8 +32,32 @@ export class DayPage extends BasePage {
     return this.all('button', 'card-l-');
   }
 
-  async expectDay(day: number): Promise<void> {
-    await expect(this.day).toHaveText(`Day ${day} of ${DAYS}`);
+  readonly hint = this.text('hint');
+  readonly noHint = this.text('no-hint');
+  readonly notebook = this.section('notebook');
+  readonly people = this.all('button', 'townsperson-');
+  readonly cards = this.all('button', 'card-');
+
+  async expectDay(day: number, of = DAYS): Promise<void> {
+    await expect(this.day).toHaveText(`Day ${day} of ${of}`);
+  }
+
+  async leaveConversation(): Promise<void> {
+    await this.button('leave').click();
+  }
+
+  async openNotebook(): Promise<void> {
+    await this.button('notebook').click();
+    await expect(this.notebook).toBeVisible();
+  }
+
+  /** A notebook entry: `notebookItem('hint', 'rosa')` is `item-notebook-hint-rosa`. */
+  notebookItem(kind: 'hint' | 'tip' | 'clue', id: string): Locator {
+    return this.byId('item', `notebook-${kind}-${id}`);
+  }
+
+  notebookItems(kind: 'hint' | 'tip' | 'clue'): Locator {
+    return this.all('item', `notebook-${kind}-`);
   }
 
   async expectMeters(m: { doubt: number; suspicion: number }): Promise<void> {
@@ -52,6 +76,11 @@ export class DayPage extends BasePage {
   /** Software WebGL on CI can draw ~1 frame a second, so the 3 s stroll may take far longer. */
   async waitForStroll(): Promise<void> {
     await expect(this.world).toHaveAttribute('data-stroll', 'done', { timeout: 60_000 });
+  }
+
+  /** Tap "Begin the day" and do not wait for the stroll (to watch it). */
+  async tapBeginDay(): Promise<void> {
+    await this.button('begin-day').click();
   }
 
   async talkTo(id: string): Promise<void> {
