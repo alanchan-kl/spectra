@@ -1,11 +1,11 @@
 import type { SystemConfig, SystemName } from '../types';
 import systemA from './system-a';
-import systemB from './system-b';
+import lanternreach from './lanternreach';
 
 /** Registry of all known systems. Add new systems here. */
 export const systems: Record<SystemName, SystemConfig> = {
   'system-a': systemA,
-  'system-b': systemB,
+  lanternreach,
 };
 
 /** Resolve the active system from the `SYSTEM` env var (defaults to `system-a`). */

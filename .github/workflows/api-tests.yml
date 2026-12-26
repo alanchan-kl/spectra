@@ -1,9 +1,10 @@
 name: API Tests
 
+# The API demo (jsonplaceholder): an example of spectra's API layer. Runs on pull requests to
+# spectra (it needs no private code) and by hand; no schedule.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
   workflow_call: # callable by the "E2E Suite + Unified Report" orchestrator
 
 jobs:

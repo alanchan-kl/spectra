@@ -369,7 +369,7 @@ Feature: Begin and the Journal
   - a row's scenario does not exist;
   - a scenario exists that no row names.
   
-  It prints `parity: N/118 mapped`.
+  It prints `parity: N/119 mapped`.
 
 - [ ] **Step 1:** Generate `MAPPING.md` with every old title and an empty scenario column, except
   the Task 3 scenario.

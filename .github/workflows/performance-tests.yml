@@ -8,8 +8,6 @@ on:
         type: choice
         default: smoke
         options: [smoke, load, stress, breakpoint, soak]
-  schedule:
-    - cron: "0 2 * * *" # nightly 02:00 UTC
 
 jobs:
   k6:

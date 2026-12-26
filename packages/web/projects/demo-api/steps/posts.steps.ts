@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { When, Then } from '../../fixtures/test';
+import { When, Then } from '../fixtures';
 
 When('I request post {int}', async ({ postsClient, apiWorld }, id: number) => {
   apiWorld.lastResponse = await postsClient.getPost(id);

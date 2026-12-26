@@ -3,13 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Spectra — unified QA automation framework: web, mobile, API, and performance testing in one place.",
+  "description": "Spectra \u2014 unified QA automation framework: web, mobile, API, and performance testing in one place.",
   "packageManager": "pnpm@11.6.0",
   "engines": {
     "node": ">=22.13"
   },
   "scripts": {
-    "test:web": "pnpm --filter @spectra/web test:web",
     "test:api": "pnpm --filter @spectra/web test:api",
     "test:mobile": "pnpm --filter @spectra/mobile test",
     "test:performance": "pnpm --filter @spectra/performance test:smoke",
@@ -19,7 +18,8 @@
     "report": "pnpm report:generate && pnpm report:open",
     "typecheck": "tsc -b",
     "lint": "turbo run lint",
-    "clean": "turbo run clean && rimraf allure-results allure-report"
+    "clean": "turbo run clean && rimraf allure-results allure-report",
+    "test:framework": "pnpm --filter @spectra/web test:framework"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

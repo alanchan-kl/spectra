@@ -32,7 +32,7 @@ function resolveCredentials(): Credentials {
  * runtime credentials.
  *
  * @example
- *   SYSTEM=system-b ENV=staging  →  webBaseUrl = https://staging.example.com
+ *   SYSTEM=lanternreach ENV=prod  →  webBaseUrl = https://lanternreach.alanckl.com
  */
 export function getConfig(): ResolvedConfig {
   const system = resolveSystem();
@@ -43,9 +43,10 @@ export function getConfig(): ResolvedConfig {
     system: system.name,
     env: env.name,
     platform,
-    webBaseUrl: system.web[env.name],
-    apiBaseUrl: system.api[env.name],
-    appId: system.mobile[platform],
+    layers: system.layers,
+    webBaseUrl: system.web?.[env.name],
+    apiBaseUrl: system.api?.[env.name],
+    appId: system.mobile?.[platform],
     timeout: env.timeout,
     retries: env.retries,
     headless: env.headless,

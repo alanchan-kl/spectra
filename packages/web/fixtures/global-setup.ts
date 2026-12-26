@@ -21,9 +21,11 @@ export default function globalSetup(): void {
   const props = [
     `SYSTEM=${c.system}`,
     `ENV=${c.env}`,
-    `Web.BaseURL=${c.webBaseUrl}`,
-    `API.BaseURL=${c.apiBaseUrl}`,
-  ].join('\n');
+    c.webBaseUrl && `Web.BaseURL=${c.webBaseUrl}`,
+    c.apiBaseUrl && `API.BaseURL=${c.apiBaseUrl}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   writeFileSync(resolve(dir, 'environment.properties'), props + '\n');
 }
