@@ -60,6 +60,32 @@ identifier standard.
 - Parity target: today's suite gives 236 runs, 236 passed and 2 skipped (the props screenshots run
   at 390 only).
 
+## Gherkin writing standard (owner request, 2026-12-26)
+
+Every `.feature` file in every project follows these rules. `common/support/gherkin-style.ts`
+enforces them, and the `framework` project runs it over all feature files, so a file that breaks a
+rule fails `pnpm test:framework`:
+
+1. **A Feature has a tag and a user story:** `As a … / I want … / So that …`.
+2. **Given → When → Then, in that order.**
+   - **Given** sets the context: state, data, where the user is. It is written as a fact
+     ("Given a saved game on day 2"), not a series of clicks.
+   - **When** is the one behaviour under test: the user's action or the event.
+   - **Then** is the observable outcome. Assertions go here only.
+   - **And** and **But** continue the keyword above them and never start a scenario.
+   - No Given after When, and no When after Then.
+3. **One behaviour per scenario:** exactly one When block (extra actions of the same behaviour join
+   it with And) and at least one Then. Given is optional when there is no context (an API call).
+4. **Background** holds shared Given steps only.
+5. **Declarative, not imperative:** steps describe behaviour in the product's language, with no
+   "click", test ids, XPath, CSS or locator words. The how lives in page objects and steps.
+6. **Scenario names** are unique in their feature, start with a capital, describe the behaviour
+   ("Reloading keeps the day") and do not end with a full stop.
+7. Data variants use **Scenario Outline** + **Examples**, not copied scenarios. **Rule:** groups the
+   scenarios of one business rule when a feature has several.
+8. First person ("I") for the player, present tense, at most about 8 steps per scenario. A longer
+   scenario is testing more than one behaviour, or needs a Given that sums up its setup.
+
 ## Test organisation: by game module (owner request, 2026-12-26)
 
 With 236 runs, the files are grouped by **what part of the game they test**, not by the old spec

@@ -36,7 +36,8 @@ export async function auditScreen(page: Page, options: AuditOptions = {}): Promi
         if (el.closest('script,style') || skip.some((sel) => el.closest(sel))) continue;
         const r = el.getBoundingClientRect();
         if (r.width <= 1 || r.height <= 1) continue; // hidden, or a visually-hidden label
-        if (r.left < -0.5 || r.right > vw + 0.5) outside.push(`${name(el)} [${r.left}..${r.right}]`);
+        if (r.left < -0.5 || r.right > vw + 0.5)
+          outside.push(`${name(el)} [${r.left}..${r.right}]`);
         if (el.matches('button, a[href], [role="button"]') && (r.width < min || r.height < min)) {
           small.push(`${name(el)} ${Math.round(r.width)}x${Math.round(r.height)}`);
         }

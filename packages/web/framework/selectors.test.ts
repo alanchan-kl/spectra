@@ -3,8 +3,27 @@ import { SELECTOR_TYPES, anchoredXPath, idPrefix, testId } from '../common/selec
 
 // The prefix table of prism test-selectors 0.14, in table order. Keep in step with prism.
 const PRISM_0_14 = [
-  'button', 'input', 'label', 'radio', 'checkbox', 'select', 'toggle', 'link', 'tab', 'modal',
-  'menu', 'status', 'row', 'card', 'section', 'text', 'list', 'item', 'panel', 'group', 'chip',
+  'button',
+  'input',
+  'label',
+  'radio',
+  'checkbox',
+  'select',
+  'toggle',
+  'link',
+  'tab',
+  'modal',
+  'menu',
+  'status',
+  'row',
+  'card',
+  'section',
+  'text',
+  'list',
+  'item',
+  'panel',
+  'group',
+  'chip',
 ];
 
 test.describe('selector standard', () => {
