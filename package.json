@@ -20,6 +20,7 @@
     "lint": "turbo run lint",
     "clean": "turbo run clean && rimraf allure-results allure-report",
     "test:framework": "pnpm --filter @spectra/web test:framework",
+    "parity:lanternreach": "pnpm --filter @spectra/web parity:lanternreach",
     "test:lanternreach": "pnpm --filter @spectra/web test:lanternreach"
   },
   "devDependencies": {
