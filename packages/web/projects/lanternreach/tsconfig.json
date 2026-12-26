@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noUncheckedIndexedAccess": true,
+    "paths": {
+      "@spectra/shared": ["../../../shared/src/index.ts"],
+      "@spectra/shared/*": ["../../../shared/src/*"],
+      "@lanternreach/*": ["../../../../../lanternreach/src/*"]
+    }
+  },
+  "include": ["**/*.ts", "../../common/**/*.ts"]
+}

@@ -1,6 +1,7 @@
 import { defineConfig, type Project } from '@playwright/test';
 import { defineBddConfig } from 'playwright-bdd';
 import { getConfig } from '@spectra/shared';
+import { lanternreachProjects, lanternreachWebServer } from './projects/lanternreach/bdd.config';
 
 const config = getConfig();
 
@@ -37,6 +38,9 @@ if (config.layers.includes('api')) {
   });
 }
 
+const lanternreach = config.system === 'lanternreach';
+if (lanternreach) projects.push(...lanternreachProjects(config.webBaseUrl));
+
 export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: config.retries,
@@ -52,4 +56,6 @@ export default defineConfig({
     ['html', { open: 'never', outputFolder: 'playwright-report' }],
   ],
   projects,
+  webServer: lanternreach ? lanternreachWebServer(config.webBaseUrl) : undefined,
+  workers: process.env.CI ? 2 : undefined,
 });

@@ -18,5 +18,6 @@
       "@spectra/shared": ["./packages/shared/src/index.ts"],
       "@spectra/shared/*": ["./packages/shared/src/*"]
     }
-  }
+  },
+  "exclude": ["**/node_modules", "**/.features-gen", "packages/web/projects/lanternreach"]
 }

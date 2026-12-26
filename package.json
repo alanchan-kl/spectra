@@ -19,7 +19,8 @@
     "typecheck": "tsc -b",
     "lint": "turbo run lint",
     "clean": "turbo run clean && rimraf allure-results allure-report",
-    "test:framework": "pnpm --filter @spectra/web test:framework"
+    "test:framework": "pnpm --filter @spectra/web test:framework",
+    "test:lanternreach": "pnpm --filter @spectra/web test:lanternreach"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

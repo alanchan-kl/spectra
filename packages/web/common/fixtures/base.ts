@@ -35,7 +35,7 @@ export const test = bddTest.extend<CommonFixtures>({
       const tp = testInfo.titlePath;
       const module = /features[\\/]([^\\/]+)[\\/][^\\/]+\.feature/.exec(testInfo.file)?.[1];
       if (module) await epic(module);
-      await feature(tp.length >= 2 ? tp[tp.length - 2] : 'Unknown');
+      await feature(tp[tp.length - 2] ?? 'Unknown');
       await story(testInfo.title);
       await use();
     },

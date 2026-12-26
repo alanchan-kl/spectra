@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.json",
   "include": ["**/*.ts"],
-  "exclude": ["node_modules", ".features-gen", "test-results", "playwright-report"]
+  "exclude": ["projects/lanternreach", "node_modules", ".features-gen", "test-results", "playwright-report"]
 }
