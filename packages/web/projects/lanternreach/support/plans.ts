@@ -104,3 +104,12 @@ export function scenario(name: string): Scenario & { plan: Replay } {
 export function viaJson<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
 }
+
+/** The first DETECTIVE game that wins the truth: a careful full win with no lies. */
+export function carefulWin(): Replay {
+  for (let seed = 1; seed < 200; seed++) {
+    const plan = replay(seed, DETECTIVE);
+    if (plan.final.ending === 'truth') return plan;
+  }
+  throw new Error('no DETECTIVE truth seed below 200');
+}

@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import type { GameState } from '@lanternreach/engine';
 import { DayPage } from '../pages/day.page';
+import { JournalPage } from '../pages/journal.page';
 import { EndingPage } from '../pages/ending.page';
 import { MenuPage } from '../pages/menu.page';
 import { NightPage } from '../pages/night.page';
@@ -23,6 +24,7 @@ export class Player {
   readonly night: NightPage;
   readonly ending: EndingPage;
   readonly menu: MenuPage;
+  readonly journal: JournalPage;
 
   /** Never played: the first-time question is asked. Otherwise the full game is preset. */
   fresh = false;
@@ -45,6 +47,7 @@ export class Player {
     this.night = new NightPage(page);
     this.ending = new EndingPage(page);
     this.menu = new MenuPage(page);
+    this.journal = new JournalPage(page);
   }
 
   get run(): Replay {
@@ -149,6 +152,20 @@ export class Player {
     const raw = await this.storage(SAVE_KEY);
     expect(raw, 'a save exists in localStorage').not.toBeNull();
     return JSON.parse(raw!) as GameState;
+  }
+
+  /** Start every page load with this Journal stored, unless one is there already. */
+  async presetJournal(journal: object): Promise<void> {
+    await this.page.addInitScript(
+      ([k, v]) => {
+        if (localStorage.getItem(k!) === null) localStorage.setItem(k!, v!);
+      },
+      [JOURNAL_KEY, JSON.stringify(journal)],
+    );
+  }
+
+  async readJournal(): Promise<{ played: number }> {
+    return JSON.parse((await this.storage(JOURNAL_KEY))!);
   }
 
   async readPath(): Promise<unknown> {

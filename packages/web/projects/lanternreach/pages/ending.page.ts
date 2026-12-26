@@ -7,6 +7,15 @@ export class EndingPage extends BasePage {
   readonly checks = this.all('row', 'check-');
   readonly tip = this.text('ending-tip');
   readonly grade = this.text('grade');
+  readonly title = this.byId('label', 'ending-title');
+  readonly epilogueSection = this.section('epilogue');
+  readonly epilogue = this.text('epilogue');
+  readonly newEpilogue = this.byId('label', 'new-epilogue');
+  readonly badgesEarned = this.byId('list', 'badges-earned');
+
+  badgeEarned(id: string) {
+    return this.row('badge-earned', id);
+  }
 
   check(id: string) {
     return this.row('check', id);

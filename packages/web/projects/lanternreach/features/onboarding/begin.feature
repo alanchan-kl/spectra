@@ -9,3 +9,10 @@ Feature: Begin
     When I tap to begin
     Then the title screen is shown
     And the screen fits without sideways scroll
+
+  Scenario: A game in progress resumes straight to the day
+    Given my saved game is a seed 7 game whose day has begun
+    And I open the game
+    When I tap to begin
+    Then the day screen is shown
+    And the title screen is not shown
