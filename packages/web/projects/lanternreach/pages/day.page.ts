@@ -38,6 +38,29 @@ export class DayPage extends BasePage {
   readonly people = this.all('button', 'townsperson-');
   readonly cards = this.all('button', 'card-');
 
+  readonly namePlates = this.all('label', 'name-');
+
+  namePlate(id: string): Locator {
+    return this.byId('label', `name-${id}`);
+  }
+
+  /** Name plates and tap targets under the open dialogue whose centre shows through it. */
+  async showingThroughDialogue(): Promise<string[]> {
+    return this.dialogue.evaluate((panel) => {
+      const box = panel.getBoundingClientRect();
+      const out: string[] = [];
+      for (const el of document.querySelectorAll('[data-testid^="label-name-"], .target')) {
+        const r = el.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        if (x < box.left || x > box.right || y < box.top || y > box.bottom) continue;
+        const top = document.elementFromPoint(x, y);
+        if (top && !panel.contains(top)) out.push(el.getAttribute('data-testid') ?? 'target');
+      }
+      return out;
+    });
+  }
+
   async expectDay(day: number, of = DAYS): Promise<void> {
     await expect(this.day).toHaveText(`Day ${day} of ${of}`);
   }

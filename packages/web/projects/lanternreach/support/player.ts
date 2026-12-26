@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import type { GameState } from '@lanternreach/engine';
 import { DayPage } from '../pages/day.page';
 import { JournalPage } from '../pages/journal.page';
+import { LayoutLog } from './layout';
 import { EndingPage } from '../pages/ending.page';
 import { MenuPage } from '../pages/menu.page';
 import { NightPage } from '../pages/night.page';
@@ -25,6 +26,7 @@ export class Player {
   readonly ending: EndingPage;
   readonly menu: MenuPage;
   readonly journal: JournalPage;
+  readonly layout: LayoutLog;
 
   /** Never played: the first-time question is asked. Otherwise the full game is preset. */
   fresh = false;
@@ -34,6 +36,10 @@ export class Player {
   plan?: Replay;
   /** Requests that failed since `watchFailedRequests` (offline play). */
   readonly failed: string[] = [];
+  /** Requests to anywhere but the game, while watched. */
+  readonly foreign: string[] = [];
+  /** The Journal epilogue a step opened: [secret, ending]. */
+  openedEpilogue?: [string, string];
   /** What each night showed, when `playToEnding` records it (`recordNights`). */
   readonly nights: { hops: number; doubt: string; suspicion: string; save: GameState }[] = [];
   recordNights = false;
@@ -48,6 +54,7 @@ export class Player {
     this.ending = new EndingPage(page);
     this.menu = new MenuPage(page);
     this.journal = new JournalPage(page);
+    this.layout = new LayoutLog(page);
   }
 
   get run(): Replay {
@@ -161,6 +168,14 @@ export class Player {
         if (localStorage.getItem(k!) === null) localStorage.setItem(k!, v!);
       },
       [JOURNAL_KEY, JSON.stringify(journal)],
+    );
+  }
+
+  /** Start every page load on this path (guided stage N), as a returning guided player. */
+  async presetPath(path: { mode: 'guided' | 'full'; stage: number }): Promise<void> {
+    await this.page.addInitScript(
+      ([k, v]) => localStorage.setItem(k!, v!),
+      [PATH_KEY, JSON.stringify({ ...path, lastSeed: null })],
     );
   }
 

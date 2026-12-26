@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 export interface Audit {
   /** The page can scroll sideways (what a user sees as horizontal overflow). */
@@ -45,5 +45,32 @@ export async function auditScreen(page: Page, options: AuditOptions = {}): Promi
       return { pageScrolls: document.documentElement.scrollWidth > vw, outside, small };
     },
     { min: minTarget, skip: ignore },
+  );
+}
+
+/** Elements inside `root` whose content is wider than their box (text cut off, not wrapped). */
+export async function innerOverflow(root: Locator): Promise<string[]> {
+  return root.evaluate((el) =>
+    [el, ...el.querySelectorAll('*')]
+      // Screen-reader-only labels are 1px boxes on purpose: not text cut off.
+      .filter((e) => !e.closest('.visually-hidden'))
+      .filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0)
+      .map(
+        (e) => `${e.getAttribute('data-testid') ?? e.tagName} ${e.scrollWidth}>${e.clientWidth}`,
+      ),
+  );
+}
+
+/** Whether the element is wholly inside the viewport (as `toBeInViewport({ ratio: 1 })`). */
+export async function fullyInViewport(target: Locator): Promise<boolean> {
+  return target.evaluate(
+    (el) =>
+      new Promise<boolean>((resolve) => {
+        const io = new IntersectionObserver(([entry]) => {
+          io.disconnect();
+          resolve((entry?.intersectionRatio ?? 0) >= 0.999);
+        });
+        io.observe(el);
+      }),
   );
 }
