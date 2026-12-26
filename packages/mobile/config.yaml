@@ -1,11 +1,5 @@
 # Maestro workspace configuration.
 # https://maestro.mobile.dev/cli/configuration
+# One folder per project under flows/; shared subflows live in subflows/common.
 flows:
-  - "flows/*.yaml"
-
-# Run the smoke flow first when ordering matters.
-executionOrder:
-  flowsOrder:
-    - smoke
-    - login
-    - products
+  - "flows/*/*.yaml"

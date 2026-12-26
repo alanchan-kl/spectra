@@ -1,0 +1,69 @@
+# Lanternreach smoke (Android): Begin -> first-time question -> full game -> Begin the day ->
+# talk (hint) -> whisper -> Night log. Ported from lanternreach/maestro/smoke.yaml; v1.2 added the
+# first-time question on a clean install ("I know the way" goes straight to the full game).
+#
+# Selectors (prism test-selectors, Mobile): Maestro reads the WebView through Android
+# accessibility, which exposes visible text and aria-labels but not data-testid, so this flow matches
+# visible copy (regexes match the whole text). The strings are the ones in the game's
+# src/app/screens/*.svelte, src/engine/cards.ts and the visually-hidden "Talk to ..." labels in
+# src/app/components/TownTargets.svelte. Pip and "Corin slips out every night" (a starting truth,
+# always in the Day 1 hand) are used on purpose: Pip is the whisper target, so he is always hop 1
+# of the night log whatever the (random) seed does.
+appId: ${APP_ID}
+name: Lanternreach smoke - first launch to Night log
+tags:
+  - smoke
+  - android
+  - lanternreach
+---
+- runFlow: ../../subflows/common/launch-clear.yaml
+
+# Begin screen: shown on every launch, unlocks sound.
+- extendedWaitUntil:
+    visible: 'Tap to begin'
+    timeout: 60000
+- tapOn: 'Tap to begin'
+
+# A clean install asks the first-time question. The WebView + Pixi world need a while on the
+# software-GPU emulator.
+- extendedWaitUntil:
+    visible: 'First time in Lanternreach\?'
+    timeout: 60000
+- assertVisible: 'Show me around'
+- tapOn: 'I know the way'
+
+# Day 1: the morning event card (Day 1 is always calm), then the town opens.
+- extendedWaitUntil:
+    visible: 'Begin the day'
+    timeout: 30000
+- tapOn: 'Begin the day'
+- extendedWaitUntil:
+    visible: 'Day 1 of 4'
+    timeout: 30000
+- assertVisible: 'Who will you talk to\?'
+# The meter label and its value are separate accessibility nodes in the WebView.
+- assertVisible: 'Wedding in doubt'
+- assertVisible: '0%'
+- assertVisible: '0/5'
+
+# Choose a townsperson (a real <button> with a visually-hidden "Talk to Pip, Courier boy" label).
+# Talking shows the person's hint (random text, so only the card prompt is asserted).
+- tapOn: 'Talk to Pip.*'
+- assertVisible: 'Pick a card'
+
+# Choose a card (Truth: Corin slips out every night), then confirm.
+# A card button's accessible text is its title plus its body, so match the prefix.
+- tapOn: 'Corin slips out every night.*'
+- assertNotVisible: 'Pick a card'
+- tapOn: 'Whisper'
+
+# Night 1: the log shows Pip acting on the whisper, and the meters are on screen.
+- extendedWaitUntil:
+    visible: 'Night 1'
+    timeout: 30000
+- extendedWaitUntil:
+    visible: 'Pip uses.*'
+    timeout: 15000
+- assertVisible: 'Wedding in doubt.*'
+- assertVisible: 'Suspicion.*'
+- takeScreenshot: lanternreach-night-log

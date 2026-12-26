@@ -2,14 +2,11 @@
   "name": "@spectra/mobile",
   "version": "0.1.0",
   "private": true,
-  "description": "Maestro mobile E2E flows (iOS + Android). Maestro is a system CLI, not an npm dependency — see README.",
+  "description": "Maestro mobile E2E flows. Maestro is a system CLI, not an npm dependency — see README. Flows read APP_ID; the Lanternreach APK is built from GAME_DIR.",
   "scripts": {
-    "test": "maestro test -e APP_ID=com.saucelabs.mydemoapp.android flows/",
-    "test:ios": "maestro test -e APP_ID=com.saucelabs.mydemo.app.ios flows/",
-    "test:smoke": "maestro test --include-tags=smoke -e APP_ID=com.saucelabs.mydemoapp.android flows/",
-    "test:junit": "maestro test -e APP_ID=com.saucelabs.mydemoapp.android --format junit --test-suite-name \"Mobile (Android)\" --output ../../allure-results/mobile-results.xml flows/",
-    "test:parallel": "maestro test --shard-split 2 -e APP_ID=com.saucelabs.mydemoapp.android flows/",
-    "test:all-devices": "maestro test --shard-all 2 -e APP_ID=com.saucelabs.mydemoapp.android flows/",
+    "test": "maestro test -e APP_ID=app.lanternreach.game flows/lanternreach",
+    "test:smoke": "maestro test --include-tags=smoke -e APP_ID=app.lanternreach.game flows/lanternreach",
+    "test:junit": "maestro test -e APP_ID=app.lanternreach.game --format junit --test-suite-name \"Mobile (Android) - Lanternreach\" --output ../../allure-results/mobile-results-lanternreach.xml flows/lanternreach",
     "studio": "maestro studio"
   }
 }

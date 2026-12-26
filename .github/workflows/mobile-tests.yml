@@ -4,23 +4,55 @@ name: Mobile Tests
 # the "E2E Suite + Unified Report" orchestrator (workflow_call) — never per-PR.
 on:
   workflow_dispatch:
-  workflow_call: # called (in parallel with web/api) by the report orchestrator
+  workflow_call: # called by the nightly Lanternreach regression
+    secrets:
+      LANTERNREACH_TOKEN:
+        required: true
 
 jobs:
   android:
     # Android emulator runs on a Linux runner with KVM.
     runs-on: ubuntu-latest
-    # Feature matrix: each entry is a REAL suite backed by its OWN flows (selected by
-    # tag), each on its own emulator/runner in parallel — distinct suites, no cloning.
-    # Add a suite by adding an entry: name (suite label) + tags (the flows it runs).
+    # Feature matrix: each entry is a REAL suite backed by its OWN flows (selected by tag),
+    # each on its own emulator/runner in parallel. Add a suite by adding an entry.
     strategy:
       fail-fast: false # one suite failing must not cancel the others
       matrix:
         suite:
-          - { name: "Login", tags: "login", slug: login }
-          - { name: "Products", tags: "smoke,products", slug: products }
+          - { name: "Lanternreach smoke", tags: "smoke", slug: lanternreach }
+    env:
+      APP_ID: app.lanternreach.game # packages/shared lanternreach system: mobile.android
     steps:
       - uses: actions/checkout@v4
+
+      # The game is private: a fine-grained, read-only token (Contents: read, this repo only).
+      # actions/checkout never prints the token.
+      - name: Check out Lanternreach
+        uses: actions/checkout@v4
+        with:
+          repository: alanchan-kl/lanternreach
+          token: ${{ secrets.LANTERNREACH_TOKEN }}
+          path: lanternreach
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: lanternreach/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # The app under test is built from the checkout: the same web build, wrapped by Capacitor.
+      - name: Build the debug APK
+        working-directory: lanternreach
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+          (cd android && ./gradlew assembleDebug --no-daemon)
 
       # GitHub's ubuntu runner has /dev/kvm but doesn't grant the runner user
       # access by default, so the emulator falls back to software (-accel off)
@@ -36,15 +68,6 @@ jobs:
           curl -Ls "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
-      # The app under test isn't committed (apps/ is gitignored), so fetch the
-      # Sauce Labs My Demo App APK (pkg com.saucelabs.mydemoapp.android) at the
-      # version the flows were verified against.
-      - name: Download app under test
-        run: |
-          mkdir -p packages/mobile/apps
-          curl -fL --retry 3 -o packages/mobile/apps/app.apk \
-            https://github.com/saucelabs/my-demo-app-android/releases/download/2.2.0/mda-2.2.0-25.apk
-
       - name: Run Maestro flows on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -57,9 +80,9 @@ jobs:
           # unique per suite (report.yml merges with merge-multiple, which overwrites
           # same-named files) — so each suite writes its own XML.
           script: |
-            adb install -r packages/mobile/apps/app.apk
+            adb install -r lanternreach/android/app/build/outputs/apk/debug/app-debug.apk
             mkdir -p allure-results
-            maestro test --include-tags=${{ matrix.suite.tags }} -e APP_ID=com.saucelabs.mydemoapp.android --format junit --test-suite-name "Mobile (Android) - ${{ matrix.suite.name }}" --output allure-results/mobile-results-${{ matrix.suite.slug }}.xml packages/mobile/flows/
+            maestro test --include-tags=${{ matrix.suite.tags }} -e APP_ID=${{ env.APP_ID }} --format junit --test-suite-name "Mobile (Android) - ${{ matrix.suite.name }}" --output allure-results/mobile-results-${{ matrix.suite.slug }}.xml packages/mobile/flows/${{ matrix.suite.slug }}/
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

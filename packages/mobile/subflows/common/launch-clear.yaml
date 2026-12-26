@@ -1,0 +1,7 @@
+# Launch the app from a clean install state (no saved data), so nothing saved can skip a screen.
+# Shared by every project's flows: appId comes from the calling flow.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    stopApp: true
