@@ -57,5 +57,7 @@ export default defineConfig({
   ],
   projects,
   webServer: lanternreach ? lanternreachWebServer(config.webBaseUrl) : undefined,
-  workers: process.env.CI ? 2 : undefined,
+  // Lanternreach draws its town with software WebGL in every browser: more than 4 at once starves
+  // the machine (the game's own suite used the same caps).
+  workers: process.env.CI ? 2 : lanternreach ? 4 : undefined,
 });

@@ -20,7 +20,8 @@ export interface Row {
   file: string;
   test: string;
   module: string;
-  scenario: string;
+  /** One or more spectra title paths (a test that checked several behaviours became several). */
+  scenarios: string[];
 }
 
 /** A Playwright test as `--list --reporter=json` reports it: its title path and feature file. */
@@ -35,13 +36,17 @@ const WEB = path.resolve(HERE, '../..');
 export function parseMapping(md: string): Row[] {
   return md
     .split(/\r?\n/)
-    .filter((l) => l.startsWith('| ') && !l.startsWith('| Old file'))
+    .filter((l) => l.startsWith('| ') && !l.startsWith('| Old file') && !/^\| *-/.test(l))
     .map((l) => {
-      const [file = '', test = '', module = '', scenario = ''] = l
+      const [file = '', test = '', module = '', cell = ''] = l
         .slice(1, -1)
         .split(' | ')
         .map((c) => c.trim());
-      return { file, test, module, scenario };
+      const scenarios = cell
+        .split('<br>')
+        .map((c) => c.trim())
+        .filter(Boolean);
+      return { file, test, module, scenarios };
     });
 }
 
@@ -83,16 +88,23 @@ export function checkParity(rows: Row[], scenarios: Listed[], oldTests?: Listed[
   let mapped = 0;
   const named = new Set<string>();
   for (const r of rows) {
-    if (!r.scenario) {
+    if (!r.scenarios.length) {
       problems.push(`unmapped: ${r.file} | ${r.test}`);
       continue;
     }
-    named.add(r.scenario);
-    const s = byTitle.get(r.scenario);
-    if (!s) problems.push(`no such scenario: ${r.scenario} (row ${r.file} | ${r.test})`);
-    else if (!s.file.replaceAll('\\', '/').includes(`features/${r.module}/`))
-      problems.push(`wrong module: ${r.scenario} is not under features/${r.module}/ (${s.file})`);
-    else mapped++;
+    let ok = true;
+    for (const title of r.scenarios) {
+      named.add(title);
+      const s = byTitle.get(title);
+      if (!s) {
+        problems.push(`no such scenario: ${title} (row ${r.file} | ${r.test})`);
+        ok = false;
+      } else if (!s.file.replaceAll('\\', '/').includes(`features/${r.module}/`)) {
+        problems.push(`wrong module: ${title} is not under features/${r.module}/ (${s.file})`);
+        ok = false;
+      }
+    }
+    if (ok) mapped++;
   }
   for (const s of scenarios)
     if (!named.has(s.title)) problems.push(`scenario has no row: ${s.title}`);

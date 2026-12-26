@@ -1,0 +1,105 @@
+import { expect, type Locator } from '@playwright/test';
+import { BasePage } from '../../../common/pages/base.page';
+import type { Step } from '../support/plans';
+
+export const DAYS = 4;
+
+/** The day: HUD meters, the morning card, the town and the talk/whisper sheet. */
+export class DayPage extends BasePage {
+  readonly screen = this.section('day-screen');
+  readonly day = this.byId('label', 'day');
+  readonly doubt = this.byId('label', 'doubt');
+  readonly suspicion = this.byId('label', 'suspicion');
+  readonly doubtGoal = this.text('doubt-goal');
+  readonly stageIntro = this.text('stage-intro');
+  readonly eventCard = this.section('event-card');
+  readonly world = this.section('world');
+  readonly dialogue = this.section('dialogue');
+  readonly pointerHint = this.text('pointer');
+  readonly whisperButton = this.button('whisper');
+  /** Everything carrying Wren's pointer (a state attribute on a test-id'd element). */
+  readonly pointed = this.page.locator('[data-testid][data-pointer="true"]');
+
+  townsperson(id: string): Locator {
+    return this.button(`townsperson-${id}`);
+  }
+
+  card(id: string): Locator {
+    return this.button(`card-${id}`);
+  }
+
+  get lieCards(): Locator {
+    return this.all('button', 'card-l-');
+  }
+
+  async expectDay(day: number): Promise<void> {
+    await expect(this.day).toHaveText(`Day ${day} of ${DAYS}`);
+  }
+
+  async expectMeters(m: { doubt: number; suspicion: number }): Promise<void> {
+    await expect(this.doubt).toContainText(`${m.doubt}%`);
+    await expect(this.suspicion).toContainText(`${m.suspicion}/5`);
+  }
+
+  /** Tap "Begin the day" on the morning card, then wait for people to finish walking. */
+  async beginTheDay(): Promise<void> {
+    await expect(this.eventCard).toBeVisible();
+    await this.button('begin-day').click();
+    await expect(this.eventCard).toHaveCount(0);
+    await this.waitForStroll();
+  }
+
+  /** Software WebGL on CI can draw ~1 frame a second, so the 3 s stroll may take far longer. */
+  async waitForStroll(): Promise<void> {
+    await expect(this.world).toHaveAttribute('data-stroll', 'done', { timeout: 60_000 });
+  }
+
+  async talkTo(id: string): Promise<void> {
+    await this.townsperson(id).click();
+    await expect(this.dialogue).toBeVisible();
+  }
+
+  /** Talk, pick the card, whisper: the rest of a day once it has begun. */
+  async whisper(step: Step): Promise<void> {
+    if (step.wish) await this.makeWish();
+    await this.talkTo(step.target);
+    await expect(this.whisperButton).toBeDisabled();
+    await this.card(step.card).click();
+    await expect(this.card(step.card)).toHaveAttribute('aria-pressed', 'true');
+    await this.whisperButton.click();
+  }
+
+  /**
+   * Tap a scenery prop where a finger would: a point inside its button nothing else covers.
+   * Falls back to the keyboard when the button is fully covered at this size.
+   */
+  async tapProp(name: string): Promise<'tap' | 'key'> {
+    await expect(this.world).toHaveAttribute('data-status', 'ready');
+    const button = this.button(`prop-${name}`);
+    const pt = await button.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const steps = [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92];
+      for (const fy of steps)
+        for (const fx of steps) {
+          const x = r.left + r.width * fx;
+          const y = r.top + r.height * fy;
+          if (y < 0 || y > window.innerHeight || x < 0 || x > window.innerWidth) continue;
+          if (document.elementFromPoint(x, y) === el) return { x, y };
+        }
+      return null;
+    });
+    if (pt) {
+      await this.page.mouse.click(pt.x, pt.y);
+      return 'tap';
+    }
+    await button.focus();
+    await this.page.keyboard.press('Enter');
+    return 'key';
+  }
+
+  /** The fountain wish: three taps on the fountain in one day. */
+  async makeWish(): Promise<void> {
+    for (let i = 0; i < 3; i++) await this.tapProp('fountain');
+    await expect(this.text('wish')).toBeVisible();
+  }
+}

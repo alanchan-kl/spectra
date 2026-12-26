@@ -19,6 +19,7 @@ export const policies =
   await load<typeof import('@lanternreach/engine/policies')>('engine/policies.ts');
 export const copy = await load<typeof import('@lanternreach/app/copy')>('app/copy.ts');
 export const badges = await load<typeof import('@lanternreach/app/badges')>('app/badges.ts');
+export const store = await load<typeof import('@lanternreach/app/store')>('app/store.ts');
 export const explain = await load<typeof import('@lanternreach/app/explain')>('app/explain.ts');
 
 export { GAME_DIR };

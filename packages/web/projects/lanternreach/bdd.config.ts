@@ -23,6 +23,9 @@ export function lanternreachProjects(baseURL: string | undefined): Project[] {
   return SIZES.map(({ name, viewport }) => ({
     name,
     testDir,
+    // The game's own suite allowed 60 s: real-speed days on software WebGL are slow.
+    timeout: 60_000,
+    expect: { timeout: 10_000 },
     use: { baseURL, viewport, hasTouch: true, trace: 'retain-on-failure' },
   }));
 }
