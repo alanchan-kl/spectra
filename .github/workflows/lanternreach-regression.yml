@@ -1,0 +1,273 @@
+name: Lanternreach regression
+
+# Spectra guards the Lanternreach release: every night at 9 pm Malaysia time (13:00 UTC) it checks
+# out the (private) game, builds it, runs the whole browser suite on two phone sizes in 4 parallel
+# shards plus the Android smoke flow on an emulator, and publishes one report site to GitHub Pages:
+#   /        landing page
+#   /web/    Allure: the Lanternreach browser suite (Gherkin features, steps, traces)
+#   /mobile/ Allure: the Android flow
+# Free GitHub plan: public repo, standard runners, 6 jobs at once (4 web + mobile + report).
+on:
+  schedule:
+    - cron: "0 13 * * *" # 21:00 MYT (UTC+8)
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Lanternreach branch, tag or commit to test
+        default: master
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write # keepalive (re-enable this workflow) and stale Pages artifact clean-up
+
+# One run at a time: the nightly and a manual run never race to deploy Pages.
+concurrency:
+  group: lanternreach-regression
+  cancel-in-progress: false
+
+env:
+  GAME_REF: ${{ inputs.ref || 'master' }}
+
+jobs:
+  # ---- the browser suite, in 4 shards -------------------------------------------------------
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      SYSTEM: lanternreach
+      LANTERNREACH_DIR: ${{ github.workspace }}/.targets/lanternreach
+    steps:
+      - uses: actions/checkout@v4
+
+      # The game is private: a fine-grained, read-only token (Contents: read, this repo only).
+      # actions/checkout never prints it, and persist-credentials: false leaves it out of .git.
+      - name: Check out Lanternreach
+        uses: actions/checkout@v4
+        with:
+          repository: alanchan-kl/lanternreach
+          ref: ${{ env.GAME_REF }}
+          token: ${{ secrets.LANTERNREACH_TOKEN }}
+          persist-credentials: false
+          path: .targets/lanternreach
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Build the game (production preview is what the suite serves)
+        working-directory: .targets/lanternreach
+        run: |
+          npm ci
+          npm run build
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @spectra/web exec playwright install --with-deps chromium
+
+      - name: Generate the BDD tests
+        run: pnpm --filter @spectra/web exec bddgen
+
+      - name: Run shard ${{ matrix.shard }}/4
+        run: >-
+          pnpm --filter @spectra/web exec playwright test
+          --project=lanternreach-390 --project=lanternreach-360
+          --shard=${{ matrix.shard }}/4
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: allure-results-web-lanternreach-${{ matrix.shard }}
+          path: allure-results
+          retention-days: 14
+          if-no-files-found: ignore
+      # The Playwright HTML report embeds traces and screenshots: open it to trace a failure.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-lanternreach-${{ matrix.shard }}
+          path: packages/web/playwright-report
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # ---- the Android smoke flow, on an emulator -----------------------------------------------
+  mobile:
+    uses: ./.github/workflows/mobile-tests.yml
+    with:
+      ref: ${{ inputs.ref || 'master' }}
+    secrets: inherit
+
+  # ---- one report site ----------------------------------------------------------------------
+  report:
+    needs: [web, mobile]
+    if: ${{ !cancelled() }} # publish the report even when a suite failed
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+
+      # The 4 web shards merge into one result set (Allure files have unique names).
+      - name: Gather web results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: allure-results-web-lanternreach-*
+          path: allure-results-web
+          merge-multiple: true
+      - name: Gather mobile results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: allure-results-mobile-*
+          path: allure-results-mobile
+          merge-multiple: true
+
+      - name: Resolve Pages URL
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url=$(gh api "repos/${{ github.repository }}/pages" --jq .html_url 2>/dev/null || echo "")
+          echo "PAGES_URL=${url%/}" >> "$GITHUB_ENV"
+
+      # Seed each report's Allure history from its own path on the live site, so each Trend
+      # extends night after night. The first run (nothing published yet) 404s: ignored.
+      - name: Seed Allure history
+        continue-on-error: true
+        run: |
+          seed() {
+            mkdir -p "$1/history"
+            [ -n "$PAGES_URL" ] || return 0
+            for f in history.json history-trend.json duration-trend.json retry-trend.json categories-trend.json; do
+              curl -fsSL "$PAGES_URL/$2/history/$f" -o "$1/history/$f" || true
+            done
+          }
+          seed allure-results-web web
+          seed allure-results-mobile mobile
+
+      - name: Report metadata
+        run: |
+          game_sha=$(gh api "repos/alanchan-kl/lanternreach/commits/${GAME_REF}" --jq .sha 2>/dev/null || echo "$GAME_REF")
+          for r in web mobile; do
+            mkdir -p "allure-results-$r"
+            cat > "allure-results-$r/executor.json" <<EOF
+          {
+            "name": "GitHub Actions", "type": "github",
+            "url": "${{ github.server_url }}/${{ github.repository }}",
+            "buildName": "#${{ github.run_number }}", "buildOrder": ${{ github.run_number }},
+            "buildUrl": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}",
+            "reportName": "Lanternreach ${r}", "reportUrl": "${PAGES_URL}/${r}/"
+          }
+          EOF
+          done
+          cat >> allure-results-web/environment.properties <<EOF
+          Game.Ref=${GAME_REF}
+          Spectra.Commit=${{ github.sha }}
+          CI.Run=#${{ github.run_number }}
+          EOF
+          cat > allure-results-mobile/environment.properties <<EOF
+          Platform=android
+          Mobile.App=app.lanternreach.game
+          Game.Ref=${GAME_REF}
+          Spectra.Commit=${{ github.sha }}
+          CI.Run=#${{ github.run_number }}
+          EOF
+        env:
+          GH_TOKEN: ${{ secrets.LANTERNREACH_TOKEN }}
+
+      - name: Generate the Allure reports
+        run: |
+          mkdir -p site
+          pnpm exec allure generate allure-results-web --clean -o site/web
+          pnpm exec allure generate allure-results-mobile --clean -o site/mobile
+
+      - name: Write the landing page
+        run: |
+          cat > site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1" />
+            <title>Spectra — Lanternreach regression</title>
+            <style>
+              body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh;
+                     display: grid; place-items: center; background: #0d1117; color: #e6edf3; }
+              .wrap { text-align: center; padding: 2rem; }
+              h1 { margin: 0 0 .25rem; font-size: 1.8rem; }
+              p.sub { color: #8b949e; margin: 0 0 2rem; }
+              .cards { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
+              a.card { display: block; min-width: 230px; padding: 1.5rem; border: 1px solid #30363d;
+                       border-radius: 12px; text-decoration: none; color: #e6edf3; background: #161b22; }
+              a.card:hover { border-color: #58a6ff; }
+              .card h2 { margin: .25rem 0; font-size: 1.2rem; }
+              .card span { color: #8b949e; font-size: .85rem; }
+            </style>
+          </head>
+          <body>
+            <div class="wrap">
+              <h1>Lanternreach regression</h1>
+              <p class="sub">Nightly at 9 pm Malaysia time · latest run</p>
+              <div class="cards">
+                <a class="card" href="./web/"><h2>Web</h2><span>Playwright · Gherkin · 390 and 360 phones</span></a>
+                <a class="card" href="./mobile/"><h2>Android</h2><span>Maestro · emulator smoke</span></a>
+              </div>
+            </div>
+          </body>
+          </html>
+          HTML
+
+      # A re-run re-uploads "github-pages"; delete any stale copy so deploy sees exactly one.
+      - name: Remove stale github-pages artifact (re-run safety)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
+            --jq '.artifacts[] | select(.name=="github-pages") | .id' \
+          | while read -r id; do
+              gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id" || true
+            done
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+      # The report is published either way; the run itself must still go red when a suite failed,
+      # so the nightly alert fires.
+      - name: Fail when a suite failed
+        if: ${{ needs.web.result != 'success' || needs.mobile.result != 'success' }}
+        run: |
+          echo "::error::web: ${{ needs.web.result }}, mobile: ${{ needs.mobile.result }}"
+          exit 1
+
+  # ---- keep the schedule alive --------------------------------------------------------------
+  # GitHub turns scheduled workflows off after 60 days without a commit. Re-enabling this
+  # workflow through the API (what keepalive actions do) resets that clock, with no commits.
+  keepalive:
+    if: ${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Re-enable this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/lanternreach-regression.yml/enable"

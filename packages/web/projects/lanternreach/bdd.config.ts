@@ -27,6 +27,8 @@ export function lanternreachProjects(baseURL: string | undefined): Project[] {
     grepInvert: name === 'lanternreach-390' ? undefined : /@only-390/,
     // The game's own suite allowed 60 s: real-speed days on software WebGL are slow.
     timeout: 60_000,
+    // As the game's own suite: one retry on CI, where software WebGL on shared runners can blip.
+    retries: process.env.CI ? 1 : 0,
     expect: { timeout: 10_000 },
     use: { baseURL, viewport, hasTouch: true, trace: 'retain-on-failure' },
   }));

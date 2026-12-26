@@ -4,7 +4,15 @@ name: Mobile Tests
 # the "E2E Suite + Unified Report" orchestrator (workflow_call) — never per-PR.
 on:
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Lanternreach branch, tag or commit to build
+        default: master
   workflow_call: # called by the nightly Lanternreach regression
+    inputs:
+      ref:
+        type: string
+        default: master
     secrets:
       LANTERNREACH_TOKEN:
         required: true
@@ -31,14 +39,16 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: alanchan-kl/lanternreach
+          ref: ${{ inputs.ref || 'master' }}
           token: ${{ secrets.LANTERNREACH_TOKEN }}
-          path: lanternreach
+          persist-credentials: false
+          path: .targets/lanternreach
 
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: lanternreach/package-lock.json
+          cache-dependency-path: .targets/lanternreach/package-lock.json
 
       - uses: actions/setup-java@v4
         with:
@@ -47,7 +57,7 @@ jobs:
 
       # The app under test is built from the checkout: the same web build, wrapped by Capacitor.
       - name: Build the debug APK
-        working-directory: lanternreach
+        working-directory: .targets/lanternreach
         run: |
           npm ci
           npm run build
@@ -80,7 +90,7 @@ jobs:
           # unique per suite (report.yml merges with merge-multiple, which overwrites
           # same-named files) — so each suite writes its own XML.
           script: |
-            adb install -r lanternreach/android/app/build/outputs/apk/debug/app-debug.apk
+            adb install -r .targets/lanternreach/android/app/build/outputs/apk/debug/app-debug.apk
             mkdir -p allure-results
             maestro test --include-tags=${{ matrix.suite.tags }} -e APP_ID=${{ env.APP_ID }} --format junit --test-suite-name "Mobile (Android) - ${{ matrix.suite.name }}" --output allure-results/mobile-results-${{ matrix.suite.slug }}.xml packages/mobile/flows/${{ matrix.suite.slug }}/
 
