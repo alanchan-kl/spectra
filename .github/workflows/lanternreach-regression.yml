@@ -291,6 +291,7 @@ jobs:
           EOF
           done
           cat >> allure-results-web/environment.properties <<EOF
+          Game.Build=production build, served on the CI machine (localhost:4173)
           Game.Ref=${GAME_REF}
           Game.Commit=${game_sha}
           Spectra.Commit=${{ github.sha }}

@@ -69,7 +69,11 @@ keepalive (schedule) ───┘ (independent)
   `Platform`, `Mobile.App` and the same provenance.
 - **`executor.json`** per report: build link and labelled trend points.
 - **Behaviors tab**: the auto fixture in `common/fixtures/base.ts` labels each scenario
-  `feature` = Feature, `story` = Scenario via `allure-js-commons`. `@allure.label.*` tags do
+  `epic` = Module (feature folder), `feature` = Feature, `story` = Scenario via `allure-js-commons`.
+- **Suites tab**: the same fixture sets Project → Module → Feature, where Project is the project's
+  `metadata.reportName` ("Lanternreach · iPhone size (390×844)"); without it Allure shows the raw
+  project name and the generated spec path. Spectra's own checks (`framework/test.ts`) read
+  "Spectra self-checks → Feature files / Page objects → <standard>"; they run in web shard 1. `@allure.label.*` tags do
   NOT work through playwright-bdd.
 - **Re-run safety**: a step deletes any stale `github-pages` artifact before upload.
 - **Retries** happen inside the run (Playwright `retries: 1` on CI), so Allure shows them under

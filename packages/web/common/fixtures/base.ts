@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { test as bddTest, createBdd } from 'playwright-bdd';
-import { epic, feature, story } from 'allure-js-commons';
+import { epic, feature, parentSuite, story, subSuite, suite } from 'allure-js-commons';
 import { auditScreen, type Audit, type AuditOptions } from '../support/audit';
 
 interface CommonFixtures {
@@ -27,16 +27,24 @@ export const test = bddTest.extend<CommonFixtures>({
   audit: async ({ page }, use) => {
     await use((options) => auditScreen(page, options));
   },
-  // Allure Behaviors reads as Module → Capability → Scenario: the feature file's folder is the
-  // epic (projects/<p>/features/<module>/x.feature), the Feature the feature, the Scenario the
-  // story. playwright-bdd wraps each feature in test.describe('<Feature>').
+  // The report reads by module. Behaviors: Module → Feature → Scenario (epic, feature, story).
+  // Suites: Project → Module → Feature → Scenario, where Project is the project's
+  // `metadata.reportName` (e.g. "Lanternreach · iPhone size (390×844)") and Module the feature
+  // file's folder (projects/<p>/features/<module>/x.feature). playwright-bdd wraps each feature
+  // in test.describe('<Feature>'). Without these, Suites shows the raw project name and the
+  // generated spec file's path.
   _bddLabels: [
     async ({}, use, testInfo) => {
       const tp = testInfo.titlePath;
-      const module = /features[\\/]([^\\/]+)[\\/][^\\/]+\.feature/.exec(testInfo.file)?.[1];
-      if (module) await epic(module);
-      await feature(tp[tp.length - 2] ?? 'Unknown');
+      const folder = /features[\\/]([^\\/]+)[\\/][^\\/]+\.feature/.exec(testInfo.file)?.[1];
+      const module = folder ? folder[0]!.toUpperCase() + folder.slice(1) : 'General';
+      const featureName = tp[tp.length - 2] ?? 'Unknown';
+      await epic(module);
+      await feature(featureName);
       await story(testInfo.title);
+      await parentSuite(String(testInfo.project.metadata?.reportName ?? testInfo.project.name));
+      await suite(module);
+      await subSuite(featureName);
       await use();
     },
     { auto: true },

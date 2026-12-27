@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './test';
 import { SELECTOR_TYPES, anchoredXPath, idPrefix, testId } from '../common/selectors';
 
 // The prefix table of prism test-selectors 0.14, in table order. Keep in step with prism.
@@ -26,7 +27,7 @@ const PRISM_0_14 = [
   'chip',
 ];
 
-test.describe('selector standard', () => {
+test.describe('Selector standard', () => {
   test('SELECTOR_TYPES is the prism 0.14 prefix table, in order', () => {
     expect([...SELECTOR_TYPES]).toEqual(PRISM_0_14);
   });

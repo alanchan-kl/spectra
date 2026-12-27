@@ -15,7 +15,12 @@ const config = getConfig();
  * Each BDD project sees `common/steps/**` plus its own steps, never another project's.
  */
 const projects: Project[] = [
-  { name: 'framework', testDir: './framework', testMatch: '**/*.test.ts' },
+  {
+    name: 'framework',
+    testDir: './framework',
+    testMatch: '**/*.test.ts',
+    metadata: { reportName: 'Spectra self-checks' },
+  },
 ];
 
 if (config.layers.includes('api')) {
