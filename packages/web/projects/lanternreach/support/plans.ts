@@ -91,6 +91,8 @@ export const SCENARIOS: Scenario[] = [
   { name: 'wedding', seed: 1, policy: PASSIVE, ending: 'wedding', days: 4 },
   { name: 'caught', seed: 1, policy: LIES_ONLY, ending: 'caught', days: 4 },
   { name: 'caught-early', seed: 12, policy: LIES_ONLY, ending: 'caught', days: 2 },
+  // Added in spectra: a truth win with suspicion 2, so grade A (the truth run is quiet: grade S).
+  { name: 'loud-truth', seed: 2, policy: ORACLE, ending: 'truth', days: 4 },
 ];
 
 export function scenario(name: string): Scenario & { plan: Replay } {

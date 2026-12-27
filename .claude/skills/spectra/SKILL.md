@@ -26,7 +26,7 @@ Lanternreach repo is private (CI reads it with the `LANTERNREACH_TOKEN` secret, 
 ```bash
 pnpm test:framework          # spectra's own checks + Gherkin linter over every feature (fast)
 pnpm test:lanternreach       # SYSTEM=lanternreach bddgen + both phone sizes (~12 min, 4 workers)
-pnpm parity:lanternreach     # MAPPING.md vs the game's old tests: must print 119/119
+pnpm parity:lanternreach     # MAPPING.md vs the game's old tests: 119/119 mapped, +N new
 pnpm test:mobile             # Maestro, Lanternreach flows (emulator up, APK installed)
 pnpm test:api | test:performance | report
 ```
@@ -65,7 +65,8 @@ implementation words (click, testid, CSS, XPath); scenario names unique, capital
 2. New sentence → step in the project's `steps/<module>/` (or `common/steps/` if app-agnostic).
 3. New element → method on a page object (`pages/*.page.ts`, extends `BasePage`); if the app
    lacks a testid, add it to the app.
-4. Lanternreach: add the old-test row to `MAPPING.md` only when migrating an old test.
+4. Lanternreach: every scenario needs a `MAPPING.md` row — a migrated old test's row, or a `(new)`
+   row in "Added in spectra" (parity checks it exists, not counted in 119/119).
 5. `pnpm test:framework` (lint) then the project suite.
 
 ## Gotchas (hit these before)

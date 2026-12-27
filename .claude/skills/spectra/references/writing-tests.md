@@ -85,7 +85,9 @@ with Givens (e.g. `Given I have played day 1 up to its night`). Outlines name th
 - `support/player.ts` (`Player`) holds the session: seed, run plan, fresh path, memo of what was
   played; `prepare()` applies init scripts once before the first load. Givens drive it.
 - `MAPPING.md` maps every old game test to its scenario(s) (`<br>`-separated); `parity.ts` fails on
-  an unmapped row, a missing or misplaced scenario, or an orphan scenario.
+  an unmapped row, a missing or misplaced scenario, or an orphan scenario. Scenarios new in spectra
+  get a row with old file `(new)` under "Added in spectra" (checked, not counted in 119/119);
+  `parity.test.ts` (node --test) covers the check itself.
 - Projects `lanternreach-390` (390×844) and `lanternreach-360` (360×640), touch on.
 
 ## Adding a project

@@ -8,7 +8,9 @@
  *  - a row names a scenario spectra does not have, or puts it in the wrong module folder;
  *  - spectra has a scenario no row names;
  *  - a row has no scenario yet.
- * Prints `parity: N/T mapped`. Run with plain Node (24+ strips the types).
+ * Scenarios added in spectra (no old test behind them) have rows whose old file is `(new)`: they are
+ * checked the same way but do not count towards N/T.
+ * Prints `parity: N/T mapped, +A new`. Run with plain Node (24+ strips the types).
  */
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -73,8 +75,13 @@ export function listedTests(report: unknown, project: string): Listed[] {
 export interface Parity {
   mapped: number;
   total: number;
+  /** Rows for scenarios added in spectra (old file `(new)`). */
+  added: number;
   problems: string[];
 }
+
+/** The old-file cell of a row for a scenario added in spectra. */
+export const NEW_ROW = '(new)';
 
 export function checkParity(rows: Row[], scenarios: Listed[], oldTests?: Listed[]): Parity {
   const problems: string[] = [];
@@ -86,6 +93,7 @@ export function checkParity(rows: Row[], scenarios: Listed[], oldTests?: Listed[
         problems.push(`old test has no row: ${t.file} | ${t.title}`);
   }
   let mapped = 0;
+  let added = 0;
   const named = new Set<string>();
   for (const r of rows) {
     if (!r.scenarios.length) {
@@ -104,11 +112,12 @@ export function checkParity(rows: Row[], scenarios: Listed[], oldTests?: Listed[
         ok = false;
       }
     }
-    if (ok) mapped++;
+    if (r.file === NEW_ROW) added++;
+    else if (ok) mapped++;
   }
   for (const s of scenarios)
     if (!named.has(s.title)) problems.push(`scenario has no row: ${s.title}`);
-  return { mapped, total: rows.length, problems };
+  return { mapped, total: rows.length - added, added, problems };
 }
 
 function listJson(cwd: string, args: string): unknown {
@@ -128,8 +137,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const oldTests = existsSync(path.join(GAME_DIR, 'playwright.config.ts'))
     ? listedTests(listJson(GAME_DIR, '--project=chromium-390'), 'chromium-390')
     : undefined;
-  const { mapped, total, problems } = checkParity(rows, scenarios, oldTests);
+  const { mapped, total, added, problems } = checkParity(rows, scenarios, oldTests);
   for (const p of problems) console.log(`  ${p}`);
-  console.log(`parity: ${mapped}/${total} mapped`);
+  console.log(`parity: ${mapped}/${total} mapped, +${added} new`);
   process.exitCode = problems.length ? 1 : 0;
 }

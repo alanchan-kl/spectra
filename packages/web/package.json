@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "clean": "rimraf .features-gen test-results playwright-report",
     "test:framework": "playwright test --project=framework",
-    "parity:lanternreach": "SYSTEM=lanternreach bddgen && node projects/lanternreach/parity.ts",
+    "parity:lanternreach": "node --test projects/lanternreach/parity.test.ts && SYSTEM=lanternreach bddgen && node projects/lanternreach/parity.ts",
     "test:lanternreach": "SYSTEM=lanternreach bddgen && SYSTEM=lanternreach playwright test --project=lanternreach-390 --project=lanternreach-360"
   },
   "dependencies": {

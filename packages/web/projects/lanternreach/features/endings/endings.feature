@@ -22,6 +22,7 @@ Feature: Endings
     And the ending title reads "<title>"
     And the meters show the engine's final state
     And the save matches the engine's final state
+    And the epilogue for the run's secret and ending is shown
 
     Examples: <run>
       | run          | ending  | title              |
@@ -47,11 +48,12 @@ Feature: Endings
     Then the ending shows the engine's grade
 
     Examples: <run>
-      | run     |
-      | truth   |
-      | hollow  |
-      | wedding |
-      | caught  |
+      | run        |
+      | truth      |
+      | loud-truth |
+      | hollow     |
+      | wedding    |
+      | caught     |
 
   Scenario: Play again returns to a fresh title with no save
     Given I am following the "wedding" run

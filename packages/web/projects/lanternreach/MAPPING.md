@@ -128,3 +128,12 @@ each, per the Gherkin standard); they are listed in one cell, separated by `<br>
 | reduced-motion.spec.ts | no preference (control) › the same night animates: rows are animated and it starts empty                                                       | quality    | Reduced motion › Without reduced motion the night animates                                                                                                                                                                                                                     |
 | sound.spec.ts          | the sound toggle in the menu is remembered across a reload                                                                                     | quality    | Sound › Sound starts on, behind a full-size switch<br>Sound › Turning the sound off shows at once and is saved<br>Sound › The sound choice survives a reload                                                                                                                   |
 | sound.spec.ts          | a full run with sound on plays to the ending without errors                                                                                    | quality    | Sound › A full run with sound on plays to the ending                                                                                                                                                                                                                           |
+
+## Added in spectra
+
+Scenarios with no old test behind them: coverage the old suite never had. Their old file is
+`(new)`; parity checks they exist in their module folder but does not count them in N/T.
+
+| Old file | Old test                                                                          | Module  | Scenario                                                     |
+| -------- | --------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------ |
+| (new)    | a loud truth win (suspicion 2) shows grade A on screen, not only in `data-grade` | endings | Endings › The <run> ending shows the engine's grade › loud-truth |
