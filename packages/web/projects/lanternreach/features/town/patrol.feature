@@ -6,6 +6,7 @@ Feature: Bram's patrol
 
   Background:
     Given my saved game is the first day the engine draws "patrol"
+    And the game clock is under test control
     And I have returned to the game, with the town drawn
     And I am watching Bram's patrol
 

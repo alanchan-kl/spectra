@@ -150,8 +150,8 @@ Then('Bram stays where he stopped well past his usual pause', async ({ player, p
   // Read where he stopped now: on a slow machine the tap can land at a later stop.
   await expect(player.day.world).toHaveAttribute('data-patrol', 'still');
   const held = await player.day.patrolPoint();
-  // Deliberately wait: this checks he stays put for longer than his usual pause at a stop.
-  await page.waitForTimeout(STAY_PUT_MS);
+  // Move the game's clock on past his usual pause: no real waiting, however busy the machine.
+  await page.clock.runFor(STAY_PUT_MS);
   await expect(player.day.world).toHaveAttribute('data-patrol', 'still');
   expect(await player.day.patrolPoint()).toEqual(held);
 });

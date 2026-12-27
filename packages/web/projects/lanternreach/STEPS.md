@@ -245,7 +245,7 @@ jump to its code.
 | Given | my screen is {int}x{int} | 4 | journal/journal |
 | Given | my Journal records the {string} secret, the {string} ending, best grade {string} and {int} game(s) | 1 | journal/journal |
 | Given | my Journal is from version 1.2, with the {string} secret and the {string} ending | 2 | journal/journal |
-| Given | the game clock is under test control | 6 | night/night-log, town/prop-effects |
+| Given | the game clock is under test control | 8 | night/night-log, town/patrol, town/prop-effects |
 | Given | my saved game is a seed {int} game whose day has begun | 1 | onboarding/begin |
 | Given | I have never played before | 13 | endings/epilogues, onboarding/first-launch, onboarding/guided-path, quality/layout-guided, quality/layout-title |
 | Given | I have not chosen how to play yet | 2 | onboarding/first-launch |
