@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "clean": "rimraf .features-gen test-results playwright-report",
     "test:framework": "playwright test --project=framework",
+    "steps:catalogue": "node common/support/step-catalogue.ts",
     "parity:lanternreach": "node --test projects/lanternreach/parity.test.ts && SYSTEM=lanternreach bddgen && node projects/lanternreach/parity.ts",
     "test:lanternreach": "SYSTEM=lanternreach bddgen && SYSTEM=lanternreach playwright test --project=lanternreach-390 --project=lanternreach-360"
   },
@@ -16,6 +17,7 @@
     "@spectra/shared": "workspace:*"
   },
   "devDependencies": {
+    "@cucumber/cucumber-expressions": "19.0.0",
     "@cucumber/gherkin": "^39.1.0",
     "@cucumber/messages": "^32.3.1",
     "@playwright/test": "^1.66.0",

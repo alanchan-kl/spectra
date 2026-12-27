@@ -83,7 +83,7 @@ test, traced top to bottom.
                             │  each line is matched, by text, to…
                             ▼
 ┌─ 2. HOW each sentence maps to an action ───────────────────────────┐
-│  projects/lanternreach/steps/game.steps.ts                         │
+│  projects/lanternreach/steps/run.steps.ts                          │
 │                                                                    │
 │    When('I play day {int} up to its night', async ({ player }, day)│
 │      => player.playDay(player.run.steps[day - 1]))                 │
@@ -152,7 +152,9 @@ packages/web/
 ├── projects/
 │   ├── lanternreach/           TIER 2 — one project
 │   │   ├── features/<module>/    onboarding save day night endings journal town quality
-│   │   ├── steps/<module>/       domain sentences ("I whisper …", "the Journal …")
+│   │   ├── steps/<subject>       sentences by subject: setup, run, title, day, talk,
+│   │   │                         town, props, night, ending, journal, guided, quality
+│   │   ├── STEPS.md              generated list of every sentence (pnpm steps:catalogue)
 │   │   ├── pages/                title day night ending journal menu (extend BasePage)
 │   │   ├── support/              Player, run plans, layout log, town and stage helpers
 │   │   ├── fixtures.ts           extends the common base test
@@ -217,7 +219,7 @@ context with Givens. That is why 119 old game tests became 175 scenarios.
 features/save/resume.feature  "When I play day 1 up to its night"
         │  bddgen matches the text →
         ▼
-steps/game.steps.ts   When(…, ({ player }, day) => player.playDay(…))
+steps/run.steps.ts    When(…, ({ player }, day) => player.playDay(…))
         ▼
 support/player.ts     playDay → day.beginTheDay() → day.whisper(step)
         ▼
@@ -403,7 +405,8 @@ pnpm report              # build + open a local Allure report
 | You want to… | Open this |
 | --- | --- |
 | Add/adjust a test case | `packages/web/projects/<name>/features/<module>/*.feature` |
-| Define what a new sentence does | `projects/<name>/steps/<module>/*.steps.ts` (or `common/steps/` if any app could use it) |
+| Find an existing sentence | `projects/<name>/STEPS.md` (generated; `pnpm steps:catalogue`) |
+| Define what a new sentence does | `projects/<name>/steps/<subject>.steps.ts`, beside the page object it talks about (or `common/steps/` if any app could use it) |
 | Add/fix how an element is found | `projects/<name>/pages/*.page.ts` |
 | Change what every page object can do | `common/pages/base.page.ts`, `common/selectors.ts` |
 | Change the Gherkin rules | `common/support/gherkin-style.ts` (+ `framework/gherkin-style.test.ts`) |

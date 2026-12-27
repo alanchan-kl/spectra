@@ -46,6 +46,17 @@ export function idPrefix(type: SelectorType, namePrefix: string): string {
   return `[data-testid^="${type}-${namePrefix}"]`;
 }
 
+/**
+ * CSS for every test-id element carrying a state attribute, e.g. `marked('pointer', 'true')` →
+ * `[data-testid][data-pointer="true"]`: for "whichever element is in this state" when the app
+ * marks state with a `data-` attribute. Never a class or a style.
+ */
+export function marked(attribute: string, value: string): string {
+  if (!KEBAB.test(attribute)) throw new Error(`data attribute must be kebab-case: "${attribute}"`);
+  if (!/^[\w -]*$/.test(value)) throw new Error(`marked value must be a plain value: "${value}"`);
+  return `[data-testid][data-${attribute}="${value}"]`;
+}
+
 /** Removes `[...]` predicates (nested ones too) so only the path steps are left. */
 function stripPredicates(xpath: string): string {
   let out = '';

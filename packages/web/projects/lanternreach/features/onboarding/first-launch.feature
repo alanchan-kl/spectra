@@ -41,7 +41,8 @@ Feature: First launch
     Given I have never played before
     And the next game is drawn from seed 1
     When I choose "I know the way" on first launch
-    Then I see the suspicion meter and no doubt goal
+    Then I see the suspicion meter
+    And there is no doubt goal
     And Wren gives no introduction
 
   Scenario: A player who has finished games before is never asked
@@ -56,7 +57,8 @@ Feature: First launch
     Given I have not chosen how to play yet
     But my Journal records 2 finished games
     When I start a new game
-    Then I see the suspicion meter and no doubt goal
+    Then I see the suspicion meter
+    And there is no doubt goal
 
   Scenario: Switching the path in the menu leaves the current game guided
     Given I have never played before
@@ -73,4 +75,5 @@ Feature: First launch
     And I switched the menu path from "Guided path" to "Full game"
     When I start over from the menu
     And I start a new game from the title
-    Then I see the suspicion meter and no doubt goal
+    Then I see the suspicion meter
+    And there is no doubt goal

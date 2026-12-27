@@ -8,6 +8,7 @@ export class TitlePage extends BasePage {
   readonly firstTime = this.section('first-time');
   readonly saveNotice = this.byId('status', 'save-notice');
   readonly soundToggle = this.button('toggle-sound');
+  readonly howToPlay = this.byId('modal', 'how-to-play');
 
   /** Tap the full-screen Begin button (shown on every launch). */
   async begin(): Promise<void> {

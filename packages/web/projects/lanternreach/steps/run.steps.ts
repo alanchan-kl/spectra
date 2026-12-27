@@ -1,22 +1,54 @@
+/**
+ * Playing a game the way a scripted run says (start, play a day, whisper, continue, play to the
+ * ending), and checking the meters and the save against the engine.
+ */
 import { expect } from '@playwright/test';
 import { Given, Then, When } from '../fixtures';
+import { engine, store } from '../game';
 import { scenario, viaJson } from '../support/plans';
 import { SAVE_KEY } from '../support/player';
 
-// Steps shared by every Lanternreach module: choosing a run, playing it, the meters and the save.
-
-Given('I prefer reduced motion', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+When('the engine replays the {string} run', async ({ player }, name: string) => {
+  player.plan = scenario(name).plan;
 });
 
-Given('I am following the {string} run', async ({ player }, name: string) => {
-  const sc = scenario(name);
-  player.plan = sc.plan;
-  player.seed = sc.seed;
+Then('it ends in {string} after {int} day(s)', async ({ player }, ending: string, days: number) => {
+  expect(player.run.final.ending).toBe(ending);
+  expect(player.run.steps).toHaveLength(days);
 });
 
-Given('I have opened the title', async ({ player }) => {
-  await player.openTitle();
+Then("the save is the engine's new game for seed {int}", async ({ player }, seed: number) => {
+  expect(await player.readSave()).toEqual(viaJson(engine.newGame(seed)));
+});
+
+Then('no further day is offered', async ({ player }) => {
+  await expect(player.day.screen).toHaveCount(0);
+});
+
+Then("the meters show the engine's doubt with suspicion 5\\/5", async ({ player }) => {
+  await player.day.expectMeters({
+    doubt: player.run.final.doubt,
+    suspicion: 5,
+  });
+});
+
+Then('the run ended before day 4', async ({ player }) => {
+  expect(player.run.final.day).toBeLessThan(4);
+});
+
+Then('the save is on the night phase', async ({ player }) => {
+  expect((await player.readSave()).phase).toBe('night');
+});
+
+When("I play the run to its ending, watching each night's first hop", async ({ player }) => {
+  // The night log is live: the engine's first hop of each night shows up before Continue.
+  for (const [i, step] of player.run.steps.entries()) {
+    await player.playDay(step);
+    const first = player.run.afterWhisper[i]!.lastNight!.hops[0]!;
+    await expect(player.night.hop(first.to)).toBeVisible();
+    await player.night.continue();
+  }
+  await expect(player.ending.screen).toBeVisible();
 });
 
 Given('I have started a new game', async ({ player }) => {
@@ -66,38 +98,8 @@ Given('I have played the run to its ending', async ({ player }) => {
   await player.playToEnding();
 });
 
-When('I start over from the menu', async ({ player }) => {
-  await player.menu.open();
-  await player.menu.startOver();
-  await expect(player.title.screen).toBeVisible();
-});
-
-Then('the day screen is shown', async ({ player }) => {
-  await expect(player.day.screen).toBeVisible();
-});
-
-Then('I am on day {int} of {int}', async ({ player }, day: number, of: number) => {
-  await player.day.expectDay(day, of);
-});
-
-When('I begin the day', async ({ player }) => {
-  await player.day.beginTheDay();
-});
-
-Given('I have begun the day', async ({ player }) => {
-  await player.day.beginTheDay();
-});
-
-Then('the ending screen is shown', async ({ player }) => {
-  await expect(player.ending.screen).toBeVisible();
-});
-
 Then('both meters are empty', async ({ player }) => {
   await player.day.expectMeters({ doubt: 0, suspicion: 0 });
-});
-
-Then('the ending is {string}', async ({ player }, ending: string) => {
-  await expect(player.ending.screen).toHaveAttribute('data-ending', ending);
 });
 
 Then("the meters show the engine's state after day {int}", async ({ player }, day: number) => {
@@ -139,10 +141,36 @@ Then('no save is kept', async ({ player }) => {
   expect(await player.storage(SAVE_KEY)).toBeNull();
 });
 
-Then("the night screen shows day {int}'s completed log", async ({ player }, day: number) => {
-  await expect(player.night.screen).toBeVisible();
-  await expect(player.day.screen).toHaveCount(0);
-  await expect(player.night.hops).toHaveCount(
-    player.run.afterWhisper[day - 1]!.lastNight!.hops.length,
-  );
+When('I whisper as the run says on day {int}', async ({ player }, day: number) => {
+  await player.whisper(player.run.steps[day - 1]!);
+});
+
+Given('I have whispered as the run says on day {int}', async ({ player }, day: number) => {
+  await player.whisper(player.run.steps[day - 1]!);
+});
+
+When('I play the run to its ending, keeping a record of each night', async ({ player }) => {
+  player.recordNights = true;
+  await player.playToEnding();
+});
+
+When("I play the run to its ending, checking each night's layout", async ({ player }) => {
+  for (const step of player.run.steps) {
+    await player.playDay(step);
+    await player.layout.check(`night ${step.day}`, {
+      onScreen: { 'continue button': player.night.continueButton },
+    });
+    await player.night.continue();
+  }
+  await expect(player.ending.screen).toBeVisible();
+});
+
+Then('neither the old nor the new save is kept', async ({ player }) => {
+  expect(await player.storage(store.OLD_SAVE_KEY)).toBeNull();
+  expect(await player.storage(SAVE_KEY)).toBeNull();
+});
+
+Given('I have finished day {int} as the run says', async ({ player }, day: number) => {
+  await player.whisper(player.run.steps[day - 1]!);
+  await player.night.continue();
 });

@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { test } from './test';
-import { SELECTOR_TYPES, anchoredXPath, idPrefix, testId } from '../common/selectors';
+import { SELECTOR_TYPES, anchoredXPath, idPrefix, marked, testId } from '../common/selectors';
 
 // The prefix table of prism test-selectors 0.14, in table order. Keep in step with prism.
 const PRISM_0_14 = [
@@ -68,5 +68,11 @@ test.describe('Selector standard', () => {
     expect(() => anchoredXPath('label', 'x', '/ancestor::section/div')).toThrow(/one hop/);
     expect(() => anchoredXPath('list', 'x', "//li[@data-ok='a']//b")).toThrow(/one hop/);
     expect(() => anchoredXPath('list', 'x', "[@a='1']/li")).toThrow(/one hop/);
+  });
+
+  test('marked selects test-id elements by a data- state, never by class', () => {
+    expect(marked('pointer', 'true')).toBe('[data-testid][data-pointer="true"]');
+    expect(() => marked('Pointer', 'true')).toThrow(/kebab-case/);
+    expect(() => marked('pointer', 'a"b')).toThrow(/plain value/);
   });
 });

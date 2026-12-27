@@ -19,12 +19,18 @@ packages/web/
   framework/                    spectra's own tests of common/ (project "framework")
   projects/<name>/              TIER 2: one project
     features/<module>/*.feature
-    steps/<module>/*.steps.ts
-    pages/*.page.ts               extend BasePage
-    support/*.ts                  project helpers (e.g. Lanternreach's Player)
+    steps/<subject>.steps.ts      grouped by subject, beside the page objects (see below)
+    pages/*.page.ts               extend BasePage; named getters for every element steps use
+    support/*.ts                  project helpers (Lanternreach's Player, browser-wide checks)
+    STEPS.md                      generated catalogue of every sentence (pnpm steps:catalogue)
     fixtures.ts                   extends the common base test; exports Given/When/Then
     bdd.config.ts                 features + common/steps/** + own steps; Playwright projects
 ```
+
+Lanternreach's steps, by subject: `setup` (Givens that prepare a scenario), `run` (playing a
+scripted run; meters and save vs the engine), `title`, `guided` (Wren), `day`, `talk` (people,
+hints, notebook), `town`, `props` (props, wish, effects), `night`, `ending`, `journal`, `quality`
+(layout fit, offline, install, fonts). A sentence used by many modules still has one home.
 
 Steps import `Given/When/Then` from their project's `fixtures.ts`, never from playwright-bdd.
 playwright-bdd matches steps by text and ignores the keyword, so a step defined with `Given` can

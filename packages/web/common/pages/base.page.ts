@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { anchoredXPath, idPrefix, testId, type SelectorType } from '../selectors';
+import { anchoredXPath, idPrefix, marked, testId, type SelectorType } from '../selectors';
 
 /**
  * Base for every page object, in every project. Locators come only from the selector standard
@@ -40,6 +40,11 @@ export abstract class BasePage {
   /** Every element of one kind, e.g. `all('row', 'hop-')`. */
   all(type: SelectorType, namePrefix: string): Locator {
     return this.page.locator(idPrefix(type, namePrefix));
+  }
+
+  /** Every test-id element whose `data-<attribute>` is `value`, e.g. `marked('pointer', 'true')`. */
+  marked(attribute: string, value: string): Locator {
+    return this.page.locator(marked(attribute, value));
   }
 
   /** An XPath anchored on a test id with at most one hop (see `anchoredXPath`). */

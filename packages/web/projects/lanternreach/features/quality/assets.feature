@@ -13,7 +13,8 @@ Feature: Theme assets
     And I have started a new game
     When I play day 1 up to its night
     Then no request left the game
-    And the "Pixelify Sans" and "DotGothic16" fonts are loaded
+    And the "Pixelify Sans" font is loaded
+    And the "DotGothic16" font is loaded
 
   Scenario: Portraits and the town are drawn without smoothing
     Given the next game is drawn from seed 1

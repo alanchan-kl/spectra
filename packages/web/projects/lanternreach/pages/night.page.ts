@@ -6,6 +6,7 @@ export class NightPage extends BasePage {
   readonly hops = this.all('row', 'hop-');
 
   readonly skip = this.button('skip-night');
+  readonly continueButton = this.button('continue');
   readonly eventChips = this.byId('chip', 'event');
 
   hop(to: string) {
@@ -27,6 +28,6 @@ export class NightPage extends BasePage {
   }
 
   async continue(): Promise<void> {
-    await this.button('continue').click();
+    await this.continueButton.click();
   }
 }

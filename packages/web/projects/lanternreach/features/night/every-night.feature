@@ -8,6 +8,6 @@ Feature: Every night agrees with the engine
     Given I prefer reduced motion
     And I am following the "truth" run
     And I have started a new game
-    When I play the run to its ending, noting each night
+    When I play the run to its ending, keeping a record of each night
     Then the ending screen is shown
     And every night showed the engine's hops, meters and save

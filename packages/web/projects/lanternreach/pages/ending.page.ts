@@ -12,6 +12,8 @@ export class EndingPage extends BasePage {
   readonly epilogue = this.text('epilogue');
   readonly newEpilogue = this.byId('label', 'new-epilogue');
   readonly badgesEarned = this.byId('list', 'badges-earned');
+  /** One row per badge earned in this game. */
+  readonly badgeRows = this.all('row', 'badge-earned-');
 
   badgeEarned(id: string) {
     return this.row('badge-earned', id);

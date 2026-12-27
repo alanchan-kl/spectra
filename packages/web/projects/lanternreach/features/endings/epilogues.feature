@@ -10,7 +10,7 @@ Feature: Epilogues and badges
     When I play the run to its ending
     Then the epilogue for the run's secret and ending is shown
     And the epilogue is marked as new
-    And every badge the game awards for the run is shown as earned
+    And the ending shows every badge the game awards for the run as earned
 
   Scenario: Reloading the ending keeps the epilogue and badges and counts the game once
     Given I am following a careful run that reveals the truth
@@ -20,7 +20,7 @@ Feature: Epilogues and badges
     Then the ending screen is shown
     And the epilogue for the run's secret and ending is shown
     And the epilogue is marked as new
-    And the "clean-hands" badge is shown as earned
+    And the ending shows the "clean-hands" badge as earned
     And the Journal counts 1 game played
 
   Scenario: A second game with the same secret and ending shows the epilogue without New
@@ -38,4 +38,4 @@ Feature: Epilogues and badges
     When I play the guided game to its ending
     Then the ending is "truth"
     And the epilogue for the run's secret and ending is shown
-    And no badges are shown
+    And the ending shows no badges

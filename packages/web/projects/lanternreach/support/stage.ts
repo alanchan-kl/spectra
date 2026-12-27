@@ -18,7 +18,9 @@ export async function expectTargetsAt(day: DayPage, stage: StageInput): Promise<
   for (const id of stage.present) {
     const pt = points[id]!;
     const want = frame.toScreenRect(f, { x: pt.x + HIT.x, y: pt.y + HIT.y, w: HIT.w, h: HIT.h });
-    const box = (await day.townsperson(id).boundingBox())!;
+    const found = await day.townsperson(id).boundingBox();
+    expect(found, `${id}'s button is shown`).not.toBeNull();
+    const box = found!;
     expect(Math.abs(box.x - origin.x - want.left), `${id} left`).toBeLessThanOrEqual(1);
     expect(Math.abs(box.y - origin.y - want.top), `${id} top`).toBeLessThanOrEqual(1);
     expect(box.width, `${id} width`).toBeGreaterThanOrEqual(44);
@@ -68,7 +70,9 @@ export async function expectButtonAt(
   const { HIT } = staging;
   const want = frame.toScreenRect(f, { x: p.x + HIT.x, y: p.y + HIT.y, w: HIT.w, h: HIT.h });
   const origin = (await day.world.boundingBox())!;
-  const box = (await day.townsperson(id).boundingBox())!;
+  const found = await day.townsperson(id).boundingBox();
+  expect(found, `${id}'s button is shown`).not.toBeNull();
+  const box = found!;
   expect(Math.abs(box.x - origin.x - want.left), `${id} left`).toBeLessThanOrEqual(1);
   expect(Math.abs(box.y - origin.y - want.top), `${id} top`).toBeLessThanOrEqual(1);
 }

@@ -18,7 +18,7 @@ Feature: Guided path
   Scenario: Reloading the ending moves the path on only once
     Given I have played the guided game to its ending
     When I return to the game
-    And I play again
+    And I play again and start the next game
     Then my path is saved as guided stage 2
     And Wren introduces stage 2
     And I see the suspicion meter

@@ -1,5 +1,6 @@
 import { expect, type Locator } from '@playwright/test';
 import { BasePage } from '../../../common/pages/base.page';
+import { idPrefix } from '../../../common/selectors';
 import type { Step } from '../support/plans';
 
 export const DAYS = 4;
@@ -17,8 +18,16 @@ export class DayPage extends BasePage {
   readonly dialogue = this.section('dialogue');
   readonly pointerHint = this.text('pointer');
   readonly whisperButton = this.button('whisper');
+  readonly leaveButton = this.button('leave');
+  readonly closeNotebookButton = this.button('close-notebook');
+  readonly wishButton = this.button('wish');
+  /** The note that Pip is ill (day 3 of some seeds). */
+  readonly pipIllNote = this.text('pip-ill');
   /** Everything carrying Wren's pointer (a state attribute on a test-id'd element). */
-  readonly pointed = this.page.locator('[data-testid][data-pointer="true"]');
+  readonly pointed = this.marked('pointer', 'true');
+  /** The speaker's portrait in the open conversation, and the town's drawing surface. */
+  readonly portrait = this.dialogue.locator('img').first();
+  readonly canvas = this.world.locator('canvas').first();
 
   townsperson(id: string): Locator {
     return this.button(`townsperson-${id}`);
@@ -66,10 +75,16 @@ export class DayPage extends BasePage {
 
   /** Name plates and tap targets under the open dialogue whose centre shows through it. */
   async showingThroughDialogue(): Promise<string[]> {
-    return this.dialogue.evaluate((panel) => {
+    // Name plates, plus the tap targets over people and props.
+    const targets = [
+      idPrefix('label', 'name-'),
+      idPrefix('button', 'townsperson-'),
+      idPrefix('button', 'prop-'),
+    ].join(', ');
+    return this.dialogue.evaluate((panel, selector) => {
       const box = panel.getBoundingClientRect();
       const out: string[] = [];
-      for (const el of document.querySelectorAll('[data-testid^="label-name-"], .target')) {
+      for (const el of document.querySelectorAll(selector)) {
         const r = el.getBoundingClientRect();
         const x = r.left + r.width / 2;
         const y = r.top + r.height / 2;
@@ -78,7 +93,7 @@ export class DayPage extends BasePage {
         if (top && !panel.contains(top)) out.push(el.getAttribute('data-testid') ?? 'target');
       }
       return out;
-    });
+    }, targets);
   }
 
   async expectDay(day: number, of = DAYS): Promise<void> {
@@ -86,7 +101,7 @@ export class DayPage extends BasePage {
   }
 
   async leaveConversation(): Promise<void> {
-    await this.button('leave').click();
+    await this.leaveButton.click();
   }
 
   async openNotebook(): Promise<void> {

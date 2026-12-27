@@ -134,6 +134,6 @@ each, per the Gherkin standard); they are listed in one cell, separated by `<br>
 Scenarios with no old test behind them: coverage the old suite never had. Their old file is
 `(new)`; parity checks they exist in their module folder but does not count them in N/T.
 
-| Old file | Old test                                                                          | Module  | Scenario                                                     |
-| -------- | --------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------ |
+| Old file | Old test                                                                         | Module  | Scenario                                                         |
+| -------- | -------------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------- |
 | (new)    | a loud truth win (suspicion 2) shows grade A on screen, not only in `data-grade` | endings | Endings › The <run> ending shows the engine's grade › loud-truth |

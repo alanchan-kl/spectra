@@ -8,7 +8,7 @@ Feature: Night log
     Given I am following the "truth" run
     And the game clock is under test control
     And I have started a new game
-    And I have begun day 1 and the clock is paused
+    And I have begun the day and the clock is paused
 
   Scenario: Hops appear one at a time, in engine order, with the engine's words
     When I whisper as the run says on day 1

@@ -61,13 +61,20 @@ block, at least one Then; And/But never start a scenario; Background holds Given
 implementation words (click, testid, CSS, XPath); scenario names unique, capitalised, no full stop.
 
 ## Adding a test
-1. Pick the module folder (`features/<module>/`), reuse existing step lines first.
-2. New sentence → step in the project's `steps/<module>/` (or `common/steps/` if app-agnostic).
-3. New element → method on a page object (`pages/*.page.ts`, extends `BasePage`); if the app
-   lacks a testid, add it to the app.
+1. Pick the module folder (`features/<module>/`). Look up existing sentences in the project's
+   `STEPS.md` (every sentence, where it's defined, how often it's used) and reuse them first.
+2. New sentence → the steps file for its **subject**, beside the page object it talks about
+   (`steps/night.steps.ts` ↔ `pages/night.page.ts`; Lanternreach also has setup, run, talk, town,
+   props, guided, quality), or `common/steps/` if any app could say it. Steps are shared across
+   modules, so they are grouped by subject, not by feature. Then `pnpm steps:catalogue`.
+3. New element → a named getter or method on a page object (`pages/*.page.ts`, extends
+   `BasePage`); steps never pass test ids or call `byId`/`button(...)` themselves. Browser-wide
+   facts (fonts, service worker, overflow) go through `support/browser.ts`. If the app lacks a
+   testid, add it to the app.
 4. Lanternreach: every scenario needs a `MAPPING.md` row — a migrated old test's row, or a `(new)`
    row in "Added in spectra" (parity checks it exists, not counted in 119/119).
-5. `pnpm test:framework` (lint) then the project suite.
+5. `pnpm test:framework` (Gherkin rules, selector rules, catalogue up to date) then the project
+   suite. Formatting: `npx prettier --write` (`.prettierrc`: single quotes, 100 columns).
 
 ## Gotchas (hit these before)
 - **`ERR_PNPM_NO_PKG_MANIFEST`** — pnpm run from the parent `Workspace` folder.

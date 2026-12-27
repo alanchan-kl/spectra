@@ -57,6 +57,9 @@ importers:
         specifier: workspace:*
         version: link:../shared
     devDependencies:
+      '@cucumber/cucumber-expressions':
+        specifier: 19.0.0
+        version: 19.0.0
       '@cucumber/gherkin':
         specifier: ^39.1.0
         version: 39.1.0

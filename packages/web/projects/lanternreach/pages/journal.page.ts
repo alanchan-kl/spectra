@@ -8,6 +8,7 @@ export class JournalPage extends BasePage {
   readonly screen = this.section('journal-screen');
   readonly best = this.text('journal-best');
   readonly played = this.text('journal-played');
+  readonly closeButton = this.button('close-journal');
 
   async open(): Promise<void> {
     await this.button('journal').click();
@@ -15,11 +16,16 @@ export class JournalPage extends BasePage {
   }
 
   async close(): Promise<void> {
-    await this.button('close-journal').click();
+    await this.closeButton.click();
   }
 
   tab(name: JournalTab): Locator {
     return this.byId('tab', `journal-${name}`);
+  }
+
+  /** The content shown for a tab. */
+  panel(name: JournalTab): Locator {
+    return this.byId('panel', `journal-${name}`);
   }
 
   async openTab(name: JournalTab): Promise<void> {

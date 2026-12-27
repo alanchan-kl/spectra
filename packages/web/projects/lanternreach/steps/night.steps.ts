@@ -1,40 +1,32 @@
+/**
+ * The night log: hops, chips, the animation, and the meters during the night.
+ */
 import { expect } from '@playwright/test';
-import { copy, engine } from '../../game';
-import { Given, Then, When } from '../../fixtures';
-import { viaJson } from '../../support/plans';
+import { Given, Then, When } from '../fixtures';
+import { copy, engine } from '../game';
+import { viaJson } from '../support/plans';
 
 // The night's timeline (NightScreen): first hop after 0.5 s, then one every 0.9 s; meters tween.
 const LEAD_MS = 500;
+
 const HOP_MS = 900;
+
 const METER_MS = 450;
+
 const SETTLE_MS = METER_MS + 50;
 
-// A fake clock: the scenario advances the night's timeline, not wall time. No sleeps and no
-// dependence on how loaded the machine is.
-
-Given('the game clock is under test control', async ({ page }) => {
-  await page.clock.install();
+Then("the night screen shows day {int}'s completed log", async ({ player }, day: number) => {
+  await expect(player.night.screen).toBeVisible();
+  await expect(player.day.screen).toHaveCount(0);
+  await expect(player.night.hops).toHaveCount(
+    player.run.afterWhisper[day - 1]!.lastNight!.hops.length,
+  );
 });
 
 /**
  * The clock runs until the day has begun and the stroll is over (the stroll is driven by the
  * world's ticker, which a paused clock stops), then pauses just before the whisper.
  */
-Given('I have begun day 1 and the clock is paused', async ({ player, page }) => {
-  await player.day.waitForTown();
-  await player.day.expectDay(1);
-  await player.day.beginTheDay();
-  await page.clock.pauseAt(new Date(Date.now() + 60_000));
-});
-
-When('I whisper as the run says on day {int}', async ({ player }, day: number) => {
-  await player.whisper(player.run.steps[day - 1]!);
-});
-
-Given('I have whispered as the run says on day {int}', async ({ player }, day: number) => {
-  await player.whisper(player.run.steps[day - 1]!);
-});
-
 Then('no hop is shown yet', async ({ player }) => {
   await expect(player.night.hops).toHaveCount(0);
 });
@@ -79,7 +71,10 @@ Then(
 Then("the save holds the engine's night, and the meters match it", async ({ player }) => {
   const save = await player.readSave();
   expect(save.lastNight).toEqual(viaJson(player.currentNight));
-  await player.day.expectMeters({ doubt: save.doubt, suspicion: save.suspicion });
+  await player.day.expectMeters({
+    doubt: save.doubt,
+    suspicion: save.suspicion,
+  });
 });
 
 When('I ask to see the whole night before any hop is shown', async ({ player, page }) => {
@@ -94,7 +89,9 @@ Then('every hop of the night is shown', async ({ player }) => {
 
 Then('every hop of the night is shown at once', async ({ player }) => {
   // Well inside the 0.5 s lead-in of the animated version.
-  await expect(player.night.hops).toHaveCount(player.currentNight.hops.length, { timeout: 400 });
+  await expect(player.night.hops).toHaveCount(player.currentNight.hops.length, {
+    timeout: 400,
+  });
 });
 
 Then('there is no button to show the whole night', async ({ player }) => {
@@ -117,13 +114,6 @@ Then("the night's hops are animated", async ({ player }) => {
   expect(names.every((n) => n !== 'none')).toBe(true);
 });
 
-// Every night agrees with the engine
-
-When('I play the run to its ending, noting each night', async ({ player }) => {
-  player.recordNights = true;
-  await player.playToEnding();
-});
-
 Then("every night showed the engine's hops, meters and save", async ({ player }) => {
   expect(player.nights).toHaveLength(player.run.steps.length);
   for (const [i, seen] of player.nights.entries()) {
@@ -134,8 +124,6 @@ Then("every night showed the engine's hops, meters and save", async ({ player })
     expect(seen.save, `night ${i + 1} save`).toEqual(viaJson(want));
   }
 });
-
-// Reveals
 
 Then('the night shows the {string} chip once', async ({ player }, personality: string) => {
   await expect(player.night.personalityChip(personality)).toHaveCount(1);
@@ -166,4 +154,8 @@ Then('the patrol hop shows the {string} chip', async ({ player }, text: string) 
   const hop = player.currentNight.hops.find((h) => h.event === 'patrol');
   expect(hop, 'fixture: this night has a patrol hop').toBeDefined();
   await expect(player.night.hopEventChip(hop!.to)).toHaveText(text);
+});
+
+Then('the night screen is shown', async ({ player }) => {
+  await expect(player.night.screen).toBeVisible();
 });

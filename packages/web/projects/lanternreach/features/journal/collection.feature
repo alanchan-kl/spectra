@@ -44,5 +44,5 @@ Feature: Collection
     And I have opened the Journal
     When I open the Badges tab
     Then the Badges tab is selected
-    And the "clean-hands" badge is earned
-    And the "master" badge is not earned
+    And the Journal shows the "clean-hands" badge as earned
+    And the Journal shows the "master" badge as not earned

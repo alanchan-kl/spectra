@@ -38,7 +38,7 @@ Feature: Layout of the night and the ending
   Scenario: The ending with a new epilogue and two badges fits
     Given my Journal and save are from a careful win that just earned a new epilogue and two badges
     When I return to the game
-    Then the epilogue is shown with 2 badges earned
+    Then the ending shows the epilogue with 2 badges earned
     And the screen fits without sideways scroll
     And every control is at least 44px
     And nothing in the "epilogue" section is cut off

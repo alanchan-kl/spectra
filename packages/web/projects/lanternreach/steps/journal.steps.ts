@@ -1,14 +1,22 @@
+/**
+ * The Journal: its tabs, secrets found, endings seen, best grade, epilogues and badges.
+ */
 import { expect } from '@playwright/test';
-import { copy, engine } from '../../game';
-import { Given, Then, When } from '../../fixtures';
-import type { JournalTab } from '../../pages/journal.page';
+import { Given, Then, When } from '../fixtures';
+import { badges, copy, engine } from '../game';
+import type { JournalTab } from '../pages/journal.page';
 
 const SECRETS = ['debts', 'married', 'smuggling', 'name'];
+
 const ENDINGS = ['truth', 'hollow', 'wedding', 'caught'];
+
 const tabOf = (name: string) => name.toLowerCase() as JournalTab;
 
-Given('my screen is {int}x{int}', async ({ page }, width: number, height: number) => {
-  await page.setViewportSize({ width, height });
+Then('the Journal counts {int} game(s) played', async ({ player, page }, n: number) => {
+  // On the ending screen the count is in storage; on the Journal it is on screen.
+  if (await player.journal.screen.isVisible())
+    await expect(player.journal.played).toHaveText(String(n));
+  else expect((await player.readJournal()).played).toBe(n);
 });
 
 When('I open the Journal', async ({ player }) => {
@@ -40,34 +48,6 @@ Then('all 4 endings are unseen', async ({ player }) => {
   for (const id of ENDINGS)
     await expect(player.journal.ending(id)).toHaveAttribute('data-seen', 'false');
 });
-
-Then('the page does not scroll sideways', async ({ page }) => {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
-});
-
-Given(
-  'my Journal records the {string} secret, the {string} ending, best grade {string} and {int} game(s)',
-  async ({ player }, secret: string, ending: string, best: string, played: number) => {
-    await player.presetJournal({ secrets: [secret], endings: [ending], best, played, lastSeed: 5 });
-  },
-);
-
-Given(
-  'my Journal is from version 1.2, with the {string} secret and the {string} ending',
-  async ({ player }, secret: string, ending: string) => {
-    // v1.2 journals have no epilogues, badges or sSecrets fields.
-    await player.presetJournal({
-      secrets: [secret],
-      endings: [ending],
-      best: 'S',
-      played: 1,
-      lastSeed: null,
-    });
-  },
-);
 
 Then('the {string} secret is found and no other is', async ({ player }, secret: string) => {
   await expect(player.journal.secret(secret)).toHaveAttribute('data-found', 'true');
@@ -132,10 +112,35 @@ Then("it expands to the epilogue for the run's secret and ending", async ({ play
   );
 });
 
-Then('the {string} badge is earned', async ({ player }, id: string) => {
+Then('the Journal shows the {string} badge as earned', async ({ player }, id: string) => {
   await expect(player.journal.badge(id)).toHaveAttribute('data-earned', 'true');
 });
 
-Then('the {string} badge is not earned', async ({ player }, id: string) => {
+Then('the Journal shows the {string} badge as not earned', async ({ player }, id: string) => {
   await expect(player.journal.badge(id)).toHaveAttribute('data-earned', 'false');
+});
+
+When('I go through every Journal tab', async ({ player }) => {
+  for (const tab of ['epilogues', 'badges', 'records'] as const) {
+    await player.journal.openTab(tab);
+    await expect(player.journal.panel(tab)).toBeVisible();
+    await player.layout.check(`journal ${tab}`, {
+      onScreen: { 'close button': player.journal.closeButton },
+      uncut: player.journal.screen,
+    });
+  }
+});
+
+When(
+  'I open the {string} epilogue for the {string} ending',
+  async ({ player }, secret: string, ending: string) => {
+    await player.journal.openTab('epilogues');
+    await player.journal.epilogueRow(secret, ending).click();
+    player.openedEpilogue = [secret, ending];
+  },
+);
+
+Then("that epilogue's text is shown", async ({ player }) => {
+  const [secret, ending] = player.openedEpilogue!;
+  await expect(player.journal.epilogueText(secret, ending)).toBeVisible();
 });
