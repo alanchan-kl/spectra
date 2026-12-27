@@ -7,7 +7,7 @@ runs: no code generation, no page objects. Shared steps are subflows pulled in w
 
 **Lanternreach on Android** (`app.lanternreach.game`): the game's web build wrapped by Capacitor.
 The APK is built from the game's code on every nightly run (see
-`.github/workflows/mobile-tests.yml`), installed on an emulator, and the smoke flow plays from
+the `mobile` job in `.github/workflows/lanternreach-regression.yml`), installed on an emulator, and the smoke flow plays from
 first launch to the first Night log.
 
 ## Layout
@@ -45,5 +45,5 @@ Follow the shared standard (prism `test-selectors`):
 ## Adding a project
 
 Add `flows/<project>/`, put the app id in `packages/shared/src/config/systems/<project>.ts`
-(`mobile.android` / `mobile.ios`), pass it as `-e APP_ID=…`, and add a suite entry to the
-matrix in `mobile-tests.yml`. More detail: `.claude/skills/spectra/references/mobile-maestro.md`.
+(`mobile.android` / `mobile.ios`), pass it as `-e APP_ID=…`, and add a mobile job for it to
+its nightly workflow. More detail: `.claude/skills/spectra/references/mobile-maestro.md`.

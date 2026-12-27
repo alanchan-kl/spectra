@@ -114,7 +114,6 @@ packages/
   performance/     k6 scenarios + docker-compose for Grafana/InfluxDB
 .github/workflows/
   lanternreach-regression.yml   nightly: 4 web shards + Android → one Pages report
-  mobile-tests.yml              builds the APK, runs Maestro (called by the nightly)
   api-tests.yml                 API demo, on pull requests and by hand
   performance-tests.yml         k6 demo, by hand
 ```

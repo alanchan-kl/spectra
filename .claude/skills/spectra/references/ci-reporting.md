@@ -7,8 +7,7 @@ For the emulator side of the mobile job, see [`mobile-maestro.md`](mobile-maestr
 
 | Workflow | Runs | What |
 |---|---|---|
-| `lanternreach-regression.yml` | nightly `0 13 * * *` (9 pm MYT) + "Run workflow" (input `ref`) | 4 web shards + Android → one Pages site |
-| `mobile-tests.yml` | called by the nightly; or by hand (input `ref`) | builds the game's debug APK, runs Maestro on an emulator |
+| `lanternreach-regression.yml` | nightly `0 13 * * *` (9 pm MYT) + "Run workflow" (inputs `ref`, `suite`: all / web / android) | 4 web shards + Android (APK built, Maestro on an emulator) → one Pages site |
 | `api-tests.yml` | pull requests + by hand | API demo; artifacts only, not published |
 | `performance-tests.yml` | by hand (`scenario` input) | k6 demo |
 
@@ -19,7 +18,7 @@ free plan (public repo, standard runners, 6 jobs at once).
 
 ```
 web (shard 1/4 … 4/4) ─┐
-mobile (mobile-tests) ──┼─► report ─► Pages: /  /web/  /mobile/
+mobile (APK + Maestro) ─┼─► report ─► Pages: /  /web/  /mobile/
 keepalive (schedule) ───┘ (independent)
 ```
 
@@ -32,6 +31,9 @@ keepalive (schedule) ───┘ (independent)
   --project=lanternreach-390 --project=lanternreach-360 --shard=N/4`. 2 workers and 1 retry on
   CI. Uploads `allure-results-web-lanternreach-N` and `playwright-report-lanternreach-N`
   (14 days; the HTML report embeds traces).
+- **One suite by hand.** "Run workflow" with `suite: web` or `android` runs just that job; the
+  report job is skipped (only full runs publish, so a one-suite run never wipes the other report),
+  and the run's own job status and artifacts carry the result.
 - **Report job** runs even when a suite failed (`!cancelled()`), publishes, and then **fails the
   run** if web or mobile was not `success`, so the nightly alert fires.
 - **Keepalive.** GitHub disables schedules after 60 days without a commit; on scheduled runs a

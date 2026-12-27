@@ -61,7 +61,7 @@ Pip is the whisper target, so he is hop 1 of the night log whatever the random s
   `extendedWaitUntil` with 30–60 s timeouts. Prefer `-gpu auto` windowed locally.
 - **Maestro + Java 24** prints a harmless restricted-method warning; use the bundled JBR 21.
 
-## CI (`mobile-tests.yml`, called by the nightly)
+## CI (the `mobile` job of `lanternreach-regression.yml`)
 
 - Checks out the private game to `.targets/lanternreach` (`LANTERNREACH_TOKEN`,
   `persist-credentials: false`, input `ref`), Node 24 + JDK 21, builds the debug APK.
@@ -69,7 +69,11 @@ Pip is the whisper target, so he is hop 1 of the night log whatever the random s
   `device offline`.
 - `reactivecircus/android-emulator-runner@v2`, API 34, x86_64, `pixel_6`. **Keep `maestro test`
   on ONE line** — the action mangles backslash continuations.
-- Matrix of suites (one emulator each); add a suite with `{ name, tags, slug }`. JUnit goes to
-  `allure-results/mobile-results-<slug>.xml` (unique names: the report job merges with
-  `merge-multiple`). Screenshots upload as `mobile-screenshots-<slug>`.
+- JUnit goes to `allure-results/mobile-results-lanternreach.xml` (unique per project: the report
+  job merges with `merge-multiple`). Screenshots upload as `mobile-screenshots-lanternreach`; on a
+  failure `--debug-output` uploads Maestro's screenshot of the stuck screen and its log as
+  `maestro-debug-lanternreach`.
+- Run Android alone: "Run workflow" with `suite: android`.
+- **A button is one accessibility node**: its text is all its children's text joined
+  ("Lanternreach Tap to begin"), and Maestro matches the whole text — use `'.*Tap to begin'`.
 - Android runs on free Linux runners. **iOS needs macOS (10× minutes)**; the job is commented out.

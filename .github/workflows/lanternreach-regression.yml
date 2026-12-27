@@ -7,6 +7,8 @@ name: Lanternreach regression
 #   /web/    Allure: the Lanternreach browser suite (Gherkin features, steps, traces)
 #   /mobile/ Allure: the Android flow
 # Free GitHub plan: public repo, standard runners, 6 jobs at once (4 web + mobile + report).
+# "Run workflow" can also run one suite on its own (web or android): that gives the run's own
+# results and artifacts but publishes nothing, so the live reports always come from full runs.
 on:
   schedule:
     - cron: "0 13 * * *" # 21:00 MYT (UTC+8)
@@ -15,6 +17,11 @@ on:
       ref:
         description: Lanternreach branch, tag or commit to test
         default: master
+      suite:
+        description: Which tests to run (only "all" updates the report site)
+        type: choice
+        default: all
+        options: [all, web, android]
 
 # Read-only by default: the web and mobile jobs run third-party install scripts. Write scopes are
 # granted only to the jobs that need them (report: Pages deploy; keepalive: re-enable).
@@ -28,10 +35,12 @@ concurrency:
 
 env:
   GAME_REF: ${{ inputs.ref || 'master' }}
+  SUITE: ${{ inputs.suite || 'all' }} # scheduled runs have no inputs: everything
 
 jobs:
   # ---- the browser suite, in 4 shards -------------------------------------------------------
   web:
+    if: ${{ (inputs.suite || 'all') != 'android' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -104,16 +113,101 @@ jobs:
           if-no-files-found: ignore
 
   # ---- the Android smoke flow, on an emulator -----------------------------------------------
+  # The app under test is built from the same checkout: the web build, wrapped by Capacitor.
   mobile:
-    uses: ./.github/workflows/mobile-tests.yml
-    with:
-      ref: ${{ inputs.ref || 'master' }}
-    secrets: inherit
+    if: ${{ (inputs.suite || 'all') != 'web' }}
+    runs-on: ubuntu-24.04
+    env:
+      APP_ID: app.lanternreach.game # packages/shared lanternreach system: mobile.android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out Lanternreach
+        uses: actions/checkout@v4
+        with:
+          repository: alanchan-kl/lanternreach
+          ref: ${{ env.GAME_REF }}
+          token: ${{ secrets.LANTERNREACH_TOKEN }}
+          persist-credentials: false
+          path: .targets/lanternreach
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: .targets/lanternreach/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build the debug APK
+        working-directory: .targets/lanternreach
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+          # gradlew is committed without the executable bit (the game is developed on Windows).
+          (cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon)
+
+      # GitHub's ubuntu runner has /dev/kvm but doesn't grant the runner user access by default,
+      # so the emulator falls back to software (-accel off) and never boots.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      # Keep `maestro test` on ONE line: android-emulator-runner mangles backslash continuations.
+      - name: Run the Maestro flows on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          script: |
+            adb install -r .targets/lanternreach/android/app/build/outputs/apk/debug/app-debug.apk
+            mkdir -p allure-results
+            maestro test -e APP_ID=${{ env.APP_ID }} --format junit --test-suite-name "Mobile (Android) - Lanternreach" --output allure-results/mobile-results-lanternreach.xml --debug-output maestro-debug packages/mobile/flows/lanternreach/
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: allure-results-mobile-android-lanternreach
+          path: allure-results
+          retention-days: 14
+          if-no-files-found: ignore
+      # takeScreenshot images (Maestro's JUnit can't embed them).
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: mobile-screenshots-lanternreach
+          path: screenshots
+          retention-days: 14
+          if-no-files-found: ignore
+      # On a failure: Maestro's screenshot of the screen it was stuck on, its log and commands.
+      - uses: actions/upload-artifact@v4
+        if: ${{ failure() }}
+        with:
+          name: maestro-debug-lanternreach
+          path: maestro-debug
+          retention-days: 14
+          if-no-files-found: ignore
 
   # ---- one report site ----------------------------------------------------------------------
   report:
     needs: [web, mobile]
-    if: ${{ !cancelled() }} # publish the report even when a suite failed
+    # Publish even when a suite failed; only full runs publish, so a one-suite run never wipes the
+    # other suite's live report.
+    if: ${{ !cancelled() && (inputs.suite || 'all') == 'all' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read

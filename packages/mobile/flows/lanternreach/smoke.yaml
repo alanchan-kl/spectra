@@ -18,11 +18,12 @@ tags:
 ---
 - runFlow: ../../subflows/common/launch-clear.yaml
 
-# Begin screen: shown on every launch, unlocks sound.
+# Begin screen: shown on every launch, unlocks sound. The button holds the logo word and the
+# prompt, and Android reads a button as one node ("Lanternreach Tap to begin"), so match the end.
 - extendedWaitUntil:
-    visible: 'Tap to begin'
+    visible: '.*Tap to begin'
     timeout: 60000
-- tapOn: 'Tap to begin'
+- tapOn: '.*Tap to begin'
 
 # A clean install asks the first-time question. The WebView + Pixi world need a while on the
 # software-GPU emulator.

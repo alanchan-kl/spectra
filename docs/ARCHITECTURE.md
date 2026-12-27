@@ -285,8 +285,8 @@ packages/mobile/
   (the `lanternreach` system's `mobile.android`).
 - **The APK is built on CI** from the same game checkout:
   `npm ci && npm run build && npx cap sync android && ./gradlew assembleDebug`.
-- **Parallelism on CI** is a job matrix in `mobile-tests.yml` (one emulator per runner);
-  each suite writes a uniquely named JUnit file so the report job can merge them.
+- **On CI** the `mobile` job of the nightly builds the APK and runs the flows on one emulator,
+  side by side with the web shards; its JUnit file has a unique name so the report job can merge it.
 - Discover real labels live with `pnpm --filter @spectra/mobile studio`.
 
 ---
@@ -442,8 +442,7 @@ pnpm report              # build + open a local Allure report
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `lanternreach-regression.yml` | nightly 13:00 UTC (**9 pm Malaysia**) + by hand | 4 web shards + Android → one Pages report |
-| `mobile-tests.yml` | called by the nightly, or by hand | builds the APK, runs Maestro on an emulator |
+| `lanternreach-regression.yml` | nightly 13:00 UTC (**9 pm Malaysia**) + by hand (all / web / android) | 4 web shards + Android → one Pages report |
 | `api-tests.yml` | pull requests + by hand | API demo |
 | `performance-tests.yml` | by hand | k6 demo |
 
