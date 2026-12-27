@@ -117,6 +117,8 @@ jobs:
   mobile:
     if: ${{ (inputs.suite || 'all') != 'web' }}
     runs-on: ubuntu-24.04
+    # Build ~5 min + emulator boot + one flow: a stuck emulator fails here, not after 6 hours.
+    timeout-minutes: 45
     env:
       APP_ID: app.lanternreach.game # packages/shared lanternreach system: mobile.android
     steps:
@@ -161,9 +163,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Pinned: the version verified locally, so a Maestro release can't turn the nightly red.
       - name: Install Maestro
+        env:
+          MAESTRO_VERSION: 2.6.0
         run: |
           curl -Ls "https://get.maestro.mobile.dev" | bash
+          "$HOME/.maestro/bin/maestro" --version
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       # Keep `maestro test` on ONE line: android-emulator-runner mangles backslash continuations.
@@ -286,6 +292,7 @@ jobs:
           done
           cat >> allure-results-web/environment.properties <<EOF
           Game.Ref=${GAME_REF}
+          Game.Commit=${game_sha}
           Spectra.Commit=${{ github.sha }}
           CI.Run=#${{ github.run_number }}
           EOF
@@ -293,6 +300,7 @@ jobs:
           Platform=android
           Mobile.App=app.lanternreach.game
           Game.Ref=${GAME_REF}
+          Game.Commit=${game_sha}
           Spectra.Commit=${{ github.sha }}
           CI.Run=#${{ github.run_number }}
           EOF
