@@ -2,13 +2,14 @@ name: Lanternreach regression
 
 # Spectra guards the Lanternreach release: every night at 9 pm Malaysia time (13:00 UTC) it checks
 # out the (private) game, builds it, runs the whole browser suite on two phone sizes in 4 parallel
-# shards plus the Android smoke flow on an emulator, and publishes one report site to GitHub Pages:
-#   /        landing page
-#   /web/    Allure: the Lanternreach browser suite (Gherkin features, steps, traces)
-#   /mobile/ Allure: the Android flow
+# shards plus the Android smoke flow on an emulator, and publishes to the report site (GitHub Pages,
+# from the gh-pages branch), where every spectra project has its own folders:
+#   /                      dashboard: each project's latest status
+#   /lanternreach/web/     Allure: the Lanternreach browser suite (Gherkin features, steps, traces)
+#   /lanternreach/mobile/  Allure: the Android flow
 # Free GitHub plan: public repo, standard runners, 6 jobs at once (4 web + mobile + report).
-# "Run workflow" can also run one suite on its own (web or android): that gives the run's own
-# results and artifacts but publishes nothing, so the live reports always come from full runs.
+# "Run workflow" can also run one suite on its own (web or android); it publishes that platform
+# only and leaves the other as it was.
 on:
   schedule:
     - cron: "0 13 * * *" # 21:00 MYT (UTC+8)
@@ -18,17 +19,17 @@ on:
         description: Lanternreach branch, tag or commit to test
         default: master
       suite:
-        description: Which tests to run (only "all" updates the report site)
+        description: Which tests to run (each publishes its own report)
         type: choice
         default: all
         options: [all, web, android]
 
 # Read-only by default: the web and mobile jobs run third-party install scripts. Write scopes are
-# granted only to the jobs that need them (report: Pages deploy; keepalive: re-enable).
+# granted only to the jobs that need them (report: push gh-pages; keepalive: re-enable).
 permissions:
   contents: read
 
-# One run at a time: the nightly and a manual run never race to deploy Pages.
+# One Lanternreach run at a time (publishing itself is race-safe across projects: see publish.sh).
 concurrency:
   group: lanternreach-regression
   cancel-in-progress: false
@@ -208,21 +209,16 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # ---- one report site ----------------------------------------------------------------------
+  # ---- publish to the report site ------------------------------------------------------------
+  # Each platform that ran is published to its own folder on the gh-pages branch
+  # (lanternreach/web/, lanternreach/mobile/) and the dashboard at / is updated. Other projects'
+  # folders, and a platform that did not run, are left as they are.
   report:
     needs: [web, mobile]
-    # Publish even when a suite failed; only full runs publish, so a one-suite run never wipes the
-    # other suite's live report.
-    if: ${{ !cancelled() && (inputs.suite || 'all') == 'all' }}
+    if: ${{ !cancelled() }} # publish even when a suite failed
     runs-on: ubuntu-24.04
     permissions:
-      contents: read
-      pages: write
-      id-token: write
-      actions: write # remove a stale github-pages artifact on re-runs
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      contents: write # push the gh-pages branch, nothing else
     steps:
       - uses: actions/checkout@v4
         with:
@@ -240,44 +236,25 @@ jobs:
 
       # The 4 web shards merge into one result set (Allure files have unique names).
       - name: Gather web results
+        if: ${{ needs.web.result != 'skipped' }}
         uses: actions/download-artifact@v4
         with:
           pattern: allure-results-web-lanternreach-*
           path: allure-results-web
           merge-multiple: true
       - name: Gather mobile results
+        if: ${{ needs.mobile.result != 'skipped' }}
         uses: actions/download-artifact@v4
         with:
           pattern: allure-results-mobile-*
           path: allure-results-mobile
           merge-multiple: true
 
-      - name: Resolve Pages URL
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          url=$(gh api "repos/${{ github.repository }}/pages" --jq .html_url 2>/dev/null || echo "")
-          echo "PAGES_URL=${url%/}" >> "$GITHUB_ENV"
-
-      # Seed each report's Allure history from its own path on the live site, so each Trend
-      # extends night after night. The first run (nothing published yet) 404s: ignored.
-      - name: Seed Allure history
-        continue-on-error: true
-        run: |
-          seed() {
-            mkdir -p "$1/history"
-            [ -n "$PAGES_URL" ] || return 0
-            for f in history.json history-trend.json duration-trend.json retry-trend.json categories-trend.json; do
-              curl -fsSL "$PAGES_URL/$2/history/$f" -o "$1/history/$f" || true
-            done
-          }
-          seed allure-results-web web
-          seed allure-results-mobile mobile
-
       - name: Report metadata
         run: |
           game_sha=$(gh api "repos/alanchan-kl/lanternreach/commits/${GAME_REF}" --jq .sha 2>/dev/null || echo "$GAME_REF")
+          echo "GAME_SHA=${game_sha}" >> "$GITHUB_ENV"
+          site="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
           for r in web mobile; do
             mkdir -p "allure-results-$r"
             cat > "allure-results-$r/executor.json" <<EOF
@@ -286,7 +263,7 @@ jobs:
             "url": "${{ github.server_url }}/${{ github.repository }}",
             "buildName": "#${{ github.run_number }}", "buildOrder": ${{ github.run_number }},
             "buildUrl": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}",
-            "reportName": "Lanternreach ${r}", "reportUrl": "${PAGES_URL}/${r}/"
+            "reportName": "Lanternreach ${r}", "reportUrl": "${site}/lanternreach/${r}/"
           }
           EOF
           done
@@ -308,71 +285,31 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.LANTERNREACH_TOKEN }}
 
-      - name: Generate the Allure reports
-        run: |
-          mkdir -p site
-          pnpm exec allure generate allure-results-web --clean -o site/web
-          pnpm exec allure generate allure-results-mobile --clean -o site/mobile
-
-      - name: Write the landing page
-        run: |
-          cat > site/index.html <<'HTML'
-          <!doctype html>
-          <html lang="en">
-          <head>
-            <meta charset="utf-8" />
-            <meta name="viewport" content="width=device-width, initial-scale=1" />
-            <title>Spectra — Lanternreach regression</title>
-            <style>
-              body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh;
-                     display: grid; place-items: center; background: #0d1117; color: #e6edf3; }
-              .wrap { text-align: center; padding: 2rem; }
-              h1 { margin: 0 0 .25rem; font-size: 1.8rem; }
-              p.sub { color: #8b949e; margin: 0 0 2rem; }
-              .cards { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
-              a.card { display: block; min-width: 230px; padding: 1.5rem; border: 1px solid #30363d;
-                       border-radius: 12px; text-decoration: none; color: #e6edf3; background: #161b22; }
-              a.card:hover { border-color: #58a6ff; }
-              .card h2 { margin: .25rem 0; font-size: 1.2rem; }
-              .card span { color: #8b949e; font-size: .85rem; }
-            </style>
-          </head>
-          <body>
-            <div class="wrap">
-              <h1>Lanternreach regression</h1>
-              <p class="sub">Nightly at 9 pm Malaysia time · latest run</p>
-              <div class="cards">
-                <a class="card" href="./web/"><h2>Web</h2><span>Playwright · Gherkin · 390 and 360 phones</span></a>
-                <a class="card" href="./mobile/"><h2>Android</h2><span>Maestro · emulator smoke</span></a>
-              </div>
-            </div>
-          </body>
-          </html>
-          HTML
-
-      # A re-run re-uploads "github-pages"; delete any stale copy so deploy sees exactly one.
-      - name: Remove stale github-pages artifact (re-run safety)
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
-            --jq '.artifacts[] | select(.name=="github-pages") | .id' \
-          | while read -r id; do
-              gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id" || true
-            done
-
-      - uses: actions/upload-pages-artifact@v3
+      - name: Publish the web report
+        if: ${{ needs.web.result != 'skipped' }}
+        uses: ./.github/actions/publish-report
         with:
-          path: site
+          project: lanternreach
+          platform: web
+          results: allure-results-web
+          ref: ${{ env.GAME_REF }}
+          commit: ${{ env.GAME_SHA }}
+          token: ${{ github.token }}
+      - name: Publish the Android report
+        if: ${{ needs.mobile.result != 'skipped' }}
+        uses: ./.github/actions/publish-report
+        with:
+          project: lanternreach
+          platform: mobile
+          results: allure-results-mobile
+          ref: ${{ env.GAME_REF }}
+          commit: ${{ env.GAME_SHA }}
+          token: ${{ github.token }}
 
-      - id: deploy
-        uses: actions/deploy-pages@v4
-
-      # The report is published either way; the run itself must still go red when a suite failed,
-      # so the nightly alert fires.
+      # The reports are published either way; the run itself must still go red when a suite
+      # failed, so the nightly alert fires. (A suite skipped by "Run workflow" is not a failure.)
       - name: Fail when a suite failed
-        if: ${{ needs.web.result != 'success' || needs.mobile.result != 'success' }}
+        if: ${{ contains(fromJSON('["failure","cancelled"]'), needs.web.result) || contains(fromJSON('["failure","cancelled"]'), needs.mobile.result) }}
         run: |
           echo "::error::web: ${{ needs.web.result }}, mobile: ${{ needs.mobile.result }}"
           exit 1

@@ -15,7 +15,7 @@ and publishes the results.
 | Web regression | 34 feature files, 175 scenarios, **348 runs** a night (8 game modules) |
 | Mobile | Maestro smoke flow on the debug APK, built on CI |
 | Schedule | Nightly at **9 pm Malaysia time** (13:00 UTC), plus "Run workflow" by hand |
-| Reports | Allure on GitHub Pages: `/web/` and `/mobile/` |
+| Reports | GitHub Pages: a dashboard of every project, and Allure reports per project (`/lanternreach/web/`, `/lanternreach/mobile/`) |
 | Cost | $0: free GitHub Actions on a public repo, all tools open source |
 
 ## Test layers

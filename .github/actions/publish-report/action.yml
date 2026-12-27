@@ -1,0 +1,39 @@
+name: Publish report
+description: >-
+  Publish one platform of one project's Allure results to the report site (the gh-pages branch):
+  only <project>/<platform>/ and the dashboard change, every other project's folders stay as they
+  are. Needs pnpm install, Java (Allure) and `contents: write`.
+inputs:
+  project:
+    description: Project folder on the site, e.g. lanternreach
+    required: true
+  platform:
+    description: web or mobile
+    required: true
+  results:
+    description: Folder of Allure results (executor.json and environment.properties included)
+    required: true
+  ref:
+    description: The app's branch, tag or commit that was tested (shown on the dashboard)
+    default: ""
+  commit:
+    description: The app's commit SHA that was tested (shown on the dashboard)
+    default: ""
+  token:
+    description: Token that can push gh-pages (github.token with contents write)
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Publish ${{ inputs.project }}/${{ inputs.platform }}
+      shell: bash
+      env:
+        REMOTE: https://x-access-token:${{ inputs.token }}@github.com/${{ github.repository }}.git
+        PROJECT: ${{ inputs.project }}
+        PLATFORM: ${{ inputs.platform }}
+        RESULTS: ${{ inputs.results }}
+        REF: ${{ inputs.ref }}
+        COMMIT: ${{ inputs.commit }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        WORK: ${{ runner.temp }}/pages-${{ inputs.project }}-${{ inputs.platform }}
+      run: bash "$GITHUB_ACTION_PATH/../../../scripts/pages/publish.sh"

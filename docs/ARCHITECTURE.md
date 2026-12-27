@@ -453,7 +453,7 @@ pnpm report              # build + open a local Allure report
 ```
            ┌─ web shard 1/4 ─┐
 nightly ───┼─ web shard 2/4 ─┤
- 9 pm MYT  ├─ web shard 3/4 ─┼──► report ──► GitHub Pages  /  /web/  /mobile/
+ 9 pm MYT  ├─ web shard 3/4 ─┼──► report ──► GitHub Pages  /lanternreach/web/  /lanternreach/mobile/
            ├─ web shard 4/4 ─┤        └── fails the run if any suite failed
            └─ mobile ────────┘
 ```
@@ -494,22 +494,28 @@ Remove-Item Env:SYSTEM, Env:LANTERNREACH_DIR   # back to defaults
 
 ---
 
-## 11. Reporting: two Allure reports, history & retries
+## 11. Reporting: one site, one folder per project
 
 Web and mobile produce structurally different results (web: rich Gherkin *with steps*;
-mobile: flat JUnit, no steps), so the nightly publishes **two Allure reports** on one Pages
-site:
+mobile: flat JUnit, no steps), so each project publishes **two Allure reports**, in its own
+folders on one Pages site, with a dashboard in front:
 
 ```
-<pages>/          → landing page (links both)
-<pages>/web/      → Lanternreach web: Behaviors by feature/story, steps, traces, screenshots
-<pages>/mobile/   → Lanternreach Android: the Maestro suites
+<pages>/                       → dashboard: every project's latest status, counts, links
+<pages>/lanternreach/web/      → Lanternreach web: Behaviors by feature/story, steps, traces
+<pages>/lanternreach/mobile/   → Lanternreach Android: the Maestro suites
+<pages>/<next-project>/web/    → added by that project's first publish
 ```
 
+- **Projects never overwrite each other.** Pages serves the `gh-pages` branch; a publish
+  (`.github/actions/publish-report` → `scripts/pages/publish.sh`) changes only its own
+  `<project>/<platform>/` folder and the dashboard, and pushes with a lease, starting again if
+  another project published first. Each publish replaces the branch with one commit, so it
+  never grows.
 - **Shards merge** into one web report (`download-artifact` with `merge-multiple`).
 - **Trend/history** needs the previous report's `history/` copied in before
-  `allure generate`; the report job fetches it from each report's path on the live site, so
-  each trend grows night by night (the first run has nothing to fetch, harmlessly).
+  `allure generate`; the publish takes it from that platform's own folder on `gh-pages`, so
+  each trend grows run by run.
 - **Environment widget:** web values come from `getConfig()` (`fixtures/global-setup.ts`),
   plus `Game.Ref`, `Spectra.Commit` and `CI.Run`; mobile shows `Platform` and `Mobile.App`.
 - **Behaviors tab:** the common base fixture labels every scenario

@@ -18,7 +18,7 @@ free plan (public repo, standard runners, 6 jobs at once).
 
 ```
 web (shard 1/4 … 4/4) ─┐
-mobile (APK + Maestro) ─┼─► report ─► Pages: /  /web/  /mobile/
+mobile (APK + Maestro) ─┼─► report ─► gh-pages: /lanternreach/web/, /lanternreach/mobile/, dashboard /
 keepalive (schedule) ───┘ (independent)
 ```
 
@@ -31,9 +31,8 @@ keepalive (schedule) ───┘ (independent)
   --project=lanternreach-390 --project=lanternreach-360 --shard=N/4`. 2 workers and 1 retry on
   CI. Uploads `allure-results-web-lanternreach-N` and `playwright-report-lanternreach-N`
   (14 days; the HTML report embeds traces).
-- **One suite by hand.** "Run workflow" with `suite: web` or `android` runs just that job; the
-  report job is skipped (only full runs publish, so a one-suite run never wipes the other report),
-  and the run's own job status and artifacts carry the result.
+- **One suite by hand.** "Run workflow" with `suite: web` or `android` runs just that job and
+  publishes just that platform; the other platform's report stays as it was.
 - **Report job** runs even when a suite failed (`!cancelled()`), publishes, and then **fails the
   run** if web or mobile was not `success`, so the nightly alert fires.
 - **Keepalive.** GitHub disables schedules after 60 days without a commit; on scheduled runs a
@@ -47,23 +46,35 @@ keepalive (schedule) ───┘ (independent)
 - **The game must carry the test ids the suite uses.** The nightly tests the game's `master`; a
   page-object change that needs a new testid lands in the game first (or dispatch with `ref` set
   to the game branch that has it), or most scenarios time out waiting for it.
-- **Deploys only from the default branch**: the `github-pages` environment rejects deploys from
-  other branches, so "Run workflow" on a spectra feature branch goes red at `deploy-pages`.
+- **Publishing from a feature branch works too** (it pushes `gh-pages`), so a "Run workflow" on
+  a spectra branch replaces that project's live report: run by hand from `master` unless you mean to.
 
-## Two Allure reports, one Pages site
+## The report site: one folder per project
 
-| Path | Source | Shape |
-|---|---|---|
-| `/web/` | Playwright + `allure-playwright` | Rich: Gherkin steps, Behaviors by feature/story, traces, screenshots |
-| `/mobile/` | Maestro → JUnit | Flat cases, no steps (JUnit carries none) |
-| `/` | landing page written by the report job | links both |
+Pages serves the `gh-pages` branch. Every project publishes into its own folders; nothing else
+changes when it does.
 
+| Path | What |
+|---|---|
+| `/` | Dashboard: one card per project, each platform's status, counts, app ref/commit, last run, CI run link (`scripts/pages/dashboard.mjs`, from `projects.json`) |
+| `/<project>/web/` | Playwright + `allure-playwright`: Gherkin steps, Behaviors by feature/story, traces, screenshots |
+| `/<project>/mobile/` | Maestro → JUnit: flat cases, no steps (JUnit carries none) |
+| `/web/`, `/mobile/` | Redirects to `/lanternreach/…` (the old addresses) |
+
+- **Publishing** is the composite action `.github/actions/publish-report` (inputs `project`,
+  `platform`, `results`, `ref`, `commit`, `token`), which runs `scripts/pages/publish.sh`: clone
+  `gh-pages`, seed Allure history from that platform's own folder, `allure generate` into
+  `<project>/<platform>/`, update the dashboard, and force-push **one fresh commit** with a lease
+  on the commit it started from. The branch never grows; if another project published in
+  between, the push is refused and the publish starts again from the new state (4 attempts).
+  The job needs only `contents: write`.
 - **Merge.** `download-artifact` with `merge-multiple` into `allure-results-web/` (4 shards;
   Allure result files have unique names) and `allure-results-mobile/`. Maestro `--output`
   filenames must stay unique for the same reason.
-- **History/trend.** Before `allure generate`, each report's `history/*.json` is fetched from
-  its own path on the live site (`$PAGES_URL/web/history/…`), so trends extend nightly. The first
-  run 404s harmlessly (`continue-on-error`).
+- **History/trend** continues from each platform's own folder on `gh-pages` (copied into the
+  results before generating), so trends extend run after run.
+- **Adding a project:** its workflow's report job calls `publish-report` once per platform with
+  its project name. The dashboard picks it up; nothing else changes.
 - **Environment widget.** Web: `fixtures/global-setup.ts` writes `environment.properties` from
   `getConfig()`; the report job appends `Game.Ref`, `Spectra.Commit`, `CI.Run`. Mobile:
   `Platform`, `Mobile.App` and the same provenance.
@@ -75,7 +86,6 @@ keepalive (schedule) ───┘ (independent)
   project name and the generated spec path. Spectra's own checks (`framework/test.ts`) read
   "Spectra self-checks → Feature files / Page objects → <standard>"; they run in web shard 1. `@allure.label.*` tags do
   NOT work through playwright-bdd.
-- **Re-run safety**: a step deletes any stale `github-pages` artifact before upload.
 - **Retries** happen inside the run (Playwright `retries: 1` on CI), so Allure shows them under
   Retries and flags flaky tests; the build adds one trend point.
 
@@ -84,5 +94,6 @@ keepalive (schedule) ───┘ (independent)
 ## Owner set-up (once)
 
 1. Fine-grained token: Lanternreach only, Contents: Read-only → spectra secret `LANTERNREACH_TOKEN`.
-2. Spectra → Settings → Pages → Source: **GitHub Actions**.
+2. Spectra → Settings → Pages → Source: **Deploy from a branch**, branch `gh-pages`, folder `/ (root)`
+   (the branch exists after the first publish).
 3. Scheduled and manual workflows run from the default branch only.

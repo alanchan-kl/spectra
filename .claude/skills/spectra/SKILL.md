@@ -17,7 +17,7 @@ source. Run `pnpm` from inside the `spectra` folder (open THIS folder as the VS 
 | Mobile | Maestro (system CLI) | `packages/mobile/flows/<name>/` | Lanternreach Android, nightly |
 | Performance | k6 v2 (Docker or CLI) | `packages/performance/` | mock demo, by hand |
 | Config/data | TS, `@spectra/shared` | `packages/shared/` | `SYSTEM` × `ENV` |
-| Reports | Allure on Pages `/web/` + `/mobile/`; Grafana for k6 | | |
+| Reports | Allure on Pages per project (`/<project>/web/`, `/mobile/`) + a dashboard at `/`; Grafana for k6 | | |
 
 pnpm 11 workspaces + Turborepo, Node 24. CI is GitHub Actions; this repo is public, the
 Lanternreach repo is private (CI reads it with the `LANTERNREACH_TOKEN` secret, never echoed).
