@@ -139,6 +139,80 @@ test.describe('Gherkin writing standard', () => {
     expect(v.join('\n')).toMatch(/Background.*Given steps only/);
   });
 
+  test('a @journey scenario may have several When → Then pairs', () => {
+    const text = feature(`  @journey
+  Scenario: A whole day, checked at each stop
+    Given a new game
+    When I play day 1 up to its night
+    Then the night screen is shown
+    When I continue from the night
+    Then I am on day 2 of 4
+    And the save is on the day phase
+`);
+    expect(lintFeature(text, 'journey.feature')).toEqual([]);
+  });
+
+  test('without @journey the same scenario fails on its second When', () => {
+    const v = lintFeature(
+      feature(`  Scenario: A whole day
+    Given a new game
+    When I play day 1 up to its night
+    Then the night screen is shown
+    When I continue from the night
+    Then I am on day 2 of 4
+`),
+      'x.feature',
+    );
+    expect(v.join('\n')).toMatch(/When after Then/);
+    expect(v.join('\n')).toMatch(/2 When blocks/);
+  });
+
+  test('a @journey still keeps Givens first and ends every When with a Then', () => {
+    const v = lintFeature(
+      feature(`  @journey
+  Scenario: Broken journey
+    Given a new game
+    When I play day 1 up to its night
+    Then the night screen is shown
+    Given a saved game
+    When I continue from the night
+`),
+      'x.feature',
+    );
+    expect(v.join('\n')).toMatch(/Given after Then/);
+    expect(v.join('\n')).toMatch(/When block with no Then/);
+  });
+
+  test('@journey on a single-behaviour scenario is flagged, so the tag stays rare', () => {
+    const v = lintFeature(
+      feature(`  @journey
+  Scenario: Only one action
+    Given a new game
+    When I play day 1 up to its night
+    Then the night screen is shown
+`),
+      'x.feature',
+    );
+    expect(v.join('\n')).toMatch(/@journey but has one When block/);
+  });
+
+  test('@journey on the Feature applies to its scenarios', () => {
+    const text = `@demo @journey
+Feature: Journeys
+  As a player
+  I want something
+  So that I benefit
+
+  Scenario: Two stops
+    Given a new game
+    When I play day 1 up to its night
+    Then the night screen is shown
+    When I continue from the night
+    Then I am on day 2 of 4
+`;
+    expect(lintFeature(text, 'f.feature')).toEqual([]);
+  });
+
   test('every feature file in every project meets the standard', () => {
     const files: string[] = [];
     const walk = (dir: string) => {

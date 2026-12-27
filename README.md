@@ -37,8 +37,9 @@ and publishes the results.
   helpers, so a prefix outside the standard cannot be written. XPath is allowed, but it always
   starts from a test id and takes at most one step from it.
 - **Professional Gherkin, enforced.** Every feature has a user story; every scenario runs
-  Given → When → Then with exactly one When block; steps describe behaviour, never clicks or
-  selectors. A linter checks every feature file on each run of `pnpm test:framework`.
+  Given → When → Then with exactly one When block (deliberate end-to-end stories tagged `@journey`
+  may chain When → Then pairs); steps describe behaviour, never clicks or selectors. A linter
+  checks every feature file on each run of `pnpm test:framework`.
 - **Features by module.** Lanternreach's features are grouped by game module: `onboarding/`,
   `save/`, `day/`, `night/`, `endings/`, `journal/`, `town/`, `quality/`.
 

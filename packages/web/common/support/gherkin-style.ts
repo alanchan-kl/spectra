@@ -11,6 +11,9 @@ import { IdGenerator, type Background, type Scenario, type Step } from '@cucumbe
  *  4. A Background holds Given steps only.
  *  5. Steps describe behaviour, not implementation: no "click", test ids, XPath, CSS or locators.
  *  6. Scenario names are unique in a feature, start with a capital and do not end with a full stop.
+ * Exception to 3: a scenario tagged @journey (on itself, its Rule or its Feature) is a deliberate
+ * end-to-end story and may have several When → Then pairs. Givens still come first, every When
+ * block is followed by a Then, and a @journey with only one When is flagged (drop the tag).
  * Returns one message per violation, `file:line message`; an empty list means the file conforms.
  */
 const IMPLEMENTATION_WORDS =
@@ -69,7 +72,8 @@ export function lintFeature(text: string, file: string): string[] {
     checkSteps(bg.steps);
   };
 
-  const checkScenario = (sc: Scenario, names: Set<string>) => {
+  const checkScenario = (sc: Scenario, names: Set<string>, inherited: readonly string[]) => {
+    const journey = [...inherited, ...sc.tags.map((t) => t.name)].includes('@journey');
     const name = sc.name.trim();
     if (names.has(name)) at(sc.location.line, `duplicate scenario name "${name}"`);
     names.add(name);
@@ -81,6 +85,7 @@ export function lintFeature(text: string, file: string): string[] {
     let previous: Kind | null = null;
     let whenBlocks = 0;
     let thens = 0;
+    let awaitingThen = false;
     sc.steps.forEach((step, i) => {
       const kind = kindOf(step, previous);
       if (kind === 'Start-with-conjunction') {
@@ -89,29 +94,44 @@ export function lintFeature(text: string, file: string): string[] {
       }
       if (kind === 'Given' && (previous === 'When' || previous === 'Then'))
         at(step.location.line, `"${name}": Given after ${previous}`);
-      if (kind === 'When' && previous === 'Then')
+      if (kind === 'When' && previous === 'Then' && !journey)
         at(step.location.line, `"${name}": When after Then`);
-      if (kind === 'When' && previous !== 'When') whenBlocks++;
-      if (kind === 'Then') thens++;
+      if (kind === 'When' && previous !== 'When') {
+        whenBlocks++;
+        awaitingThen = true;
+      }
+      if (kind === 'Then') {
+        thens++;
+        awaitingThen = false;
+      }
       if (i === 0 || kind !== null) previous = kind;
     });
     if (whenBlocks === 0) at(sc.location.line, `"${name}" has no When (the behaviour under test)`);
-    if (whenBlocks > 1)
+    if (whenBlocks > 1 && !journey)
       at(
         sc.location.line,
-        `"${name}" has ${whenBlocks} When blocks: test one behaviour per scenario`,
+        `"${name}" has ${whenBlocks} When blocks: test one behaviour per scenario (or tag a deliberate end-to-end story @journey)`,
       );
+    if (journey && whenBlocks === 1)
+      at(sc.location.line, `"${name}" is tagged @journey but has one When block: drop the tag`);
+    if (journey && awaitingThen && whenBlocks > 0)
+      at(sc.location.line, `"${name}" ends with a When block with no Then`);
     if (thens === 0) at(sc.location.line, `"${name}" has no Then (the expected outcome)`);
     checkSteps(sc.steps);
   };
 
-  const walk = (children: typeof feature.children, names: Set<string>) => {
+  const walk = (children: typeof feature.children, names: Set<string>, tags: readonly string[]) => {
     for (const child of children) {
       if (child.background) checkBackground(child.background);
-      if (child.scenario) checkScenario(child.scenario, names);
-      if (child.rule) walk(child.rule.children, new Set(names));
+      if (child.scenario) checkScenario(child.scenario, names, tags);
+      if (child.rule)
+        walk(child.rule.children, new Set(names), [...tags, ...child.rule.tags.map((t) => t.name)]);
     }
   };
-  walk(feature.children, new Set());
+  walk(
+    feature.children,
+    new Set(),
+    feature.tags.map((t) => t.name),
+  );
   return out;
 }

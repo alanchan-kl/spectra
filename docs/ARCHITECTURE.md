@@ -205,7 +205,8 @@ hop means the app is missing a testid — add it to the app instead of lengtheni
 1. A Feature has a tag and a user story: `As a …` / `I want …` / `So that …`.
 2. Steps run **Given → When → Then**; And/But continue the keyword above and never start a
    scenario.
-3. **Exactly one When block** and at least one Then; Given is optional.
+3. **Exactly one When block** and at least one Then; Given is optional. A deliberate end-to-end
+   story tagged `@journey` may chain When → Then pairs (Givens first, each When with its Then).
 4. A Background holds Given steps only.
 5. No implementation words: click, testid, XPath, CSS, selector, locator.
 6. Scenario names are unique, start with a capital, and end without a full stop.

@@ -70,7 +70,10 @@ every `.feature` under `projects/`.
 1. A Feature has a tag and a user story: `As a …` / `I want …` / `So that …`.
 2. Steps run Given → When → Then. And/But continue the keyword above and never start a scenario.
 3. Exactly one When block (more actions of the same behaviour join it with And) and at least one
-   Then. Given is optional.
+   Then. Given is optional. **Exception:** a deliberate end-to-end story tagged `@journey` (on the
+   scenario, its Rule or its Feature) may chain When → Then pairs. Givens still come first, every
+   When block needs its Then, and a `@journey` with one When is flagged. Use it sparingly: split
+   scenarios name the broken behaviour exactly, a journey stops at its first failure.
 4. A Background holds Given steps only.
 5. No implementation words: click, tap on, testid, XPath, CSS, selector, locator, `button-…`.
 6. Scenario names are unique in a feature, start with a capital, and end without a full stop.
@@ -78,7 +81,7 @@ every `.feature` under `projects/`.
 A journey that used to check state midway becomes several scenarios, each building its context
 with Givens (e.g. `Given I have played day 1 up to its night`). Outlines name their rows with
 `Examples: <column>`. Tags: the project (`@lanternreach`), the module, `@regression`, plus
-`@slow` (3× timeout), `@layout`, `@offline`, `@visual`, `@only-390` (skipped at 360 by
+`@slow` (3× timeout), `@journey` (see rule 3), `@layout`, `@offline`, `@visual`, `@only-390` (skipped at 360 by
 `grepInvert`, so reports show no skips).
 
 ## Lanternreach specifics

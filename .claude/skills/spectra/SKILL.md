@@ -57,7 +57,8 @@ WebView app matches visible text or `aria-label`. Details:
 
 ## Gherkin standard (linted by `pnpm test:framework`)
 Feature has a tag + "As a / I want / So that"; steps run Given → When → Then; exactly one When
-block, at least one Then; And/But never start a scenario; Background holds Givens only; no
+block, at least one Then (a scenario or feature tagged `@journey` may chain When → Then pairs:
+Givens first, every When followed by a Then, never a one-When journey); And/But never start a scenario; Background holds Givens only; no
 implementation words (click, testid, CSS, XPath); scenario names unique, capitalised, no full stop.
 
 ## Adding a test
