@@ -6,6 +6,7 @@ const GUARDS: Record<string, string> = {
   'gherkin-style.test.ts': 'Feature files',
   'selectors.test.ts': 'Page objects',
   'step-catalogue.test.ts': 'Step files',
+  'pages-dashboard.test.ts': 'Report site',
 };
 
 /**
