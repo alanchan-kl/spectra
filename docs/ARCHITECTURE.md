@@ -179,7 +179,7 @@ The rules:
 ### 3.2 The selector standard
 
 Every element a test touches carries `data-testid="{type}-{name}"` (the prism
-`test-selectors` standard, shared with the app code): `button-begin`, `text-day-label`,
+`test-selectors` standard, shared with the app code): `button-begin`, `text-grade`,
 `row-hop-3`, `section-world`. `common/selectors.ts` holds the fixed type list; `BasePage`
 turns it into helpers, so a page object cannot write a prefix outside the standard or a raw
 testid string:
@@ -209,7 +209,7 @@ hop means the app is missing a testid — add it to the app instead of lengtheni
 6. Scenario names are unique, start with a capital, and end without a full stop.
 
 A journey that used to check state midway becomes several scenarios, each building its
-context with Givens. That is why 119 old game tests became 174 scenarios.
+context with Givens. That is why 119 old game tests became 175 scenarios.
 
 ### 3.4 Run-time trace — the WEB path
 

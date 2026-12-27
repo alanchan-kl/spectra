@@ -37,6 +37,16 @@ keepalive (schedule) ───┘ (independent)
 - **Keepalive.** GitHub disables schedules after 60 days without a commit; on scheduled runs a
   job calls `PUT …/actions/workflows/lanternreach-regression.yml/enable` to reset that.
 - `concurrency: lanternreach-regression` — a manual run never races the nightly to deploy.
+- **Permissions** are read-only by default; only `report` (Pages deploy, artifact clean-up) and
+  `keepalive` get write scopes. Spectra checkouts use `persist-credentials: false`, because the
+  web and mobile jobs run third-party install scripts.
+- **Framework checks** (`pnpm test:framework`: Gherkin linter, selector helpers) run in web
+  shard 1 nightly and on every pull request (`api-tests.yml`).
+- **The game must carry the test ids the suite uses.** The nightly tests the game's `master`; a
+  page-object change that needs a new testid lands in the game first (or dispatch with `ref` set
+  to the game branch that has it), or most scenarios time out waiting for it.
+- **Deploys only from the default branch**: the `github-pages` environment rejects deploys from
+  other branches, so "Run workflow" on a spectra feature branch goes red at `deploy-pages`.
 
 ## Two Allure reports, one Pages site
 

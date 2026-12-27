@@ -17,6 +17,9 @@ on:
       LANTERNREACH_TOKEN:
         required: true
 
+permissions:
+  contents: read
+
 jobs:
   android:
     # Android emulator runs on a Linux runner with KVM.
@@ -32,6 +35,8 @@ jobs:
       APP_ID: app.lanternreach.game # packages/shared lanternreach system: mobile.android
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       # The game is private: a fine-grained, read-only token (Contents: read, this repo only).
       # actions/checkout never prints the token.
@@ -62,7 +67,8 @@ jobs:
           npm ci
           npm run build
           npx cap sync android
-          (cd android && ./gradlew assembleDebug --no-daemon)
+          # gradlew is committed without the executable bit (the game is developed on Windows).
+          (cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon)
 
       # GitHub's ubuntu runner has /dev/kvm but doesn't grant the runner user
       # access by default, so the emulator falls back to software (-accel off)

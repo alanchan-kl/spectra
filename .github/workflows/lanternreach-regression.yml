@@ -16,11 +16,10 @@ on:
         description: Lanternreach branch, tag or commit to test
         default: master
 
+# Read-only by default: the web and mobile jobs run third-party install scripts. Write scopes are
+# granted only to the jobs that need them (report: Pages deploy; keepalive: re-enable).
 permissions:
   contents: read
-  pages: write
-  id-token: write
-  actions: write # keepalive (re-enable this workflow) and stale Pages artifact clean-up
 
 # One run at a time: the nightly and a manual run never race to deploy Pages.
 concurrency:
@@ -44,6 +43,8 @@ jobs:
       LANTERNREACH_DIR: ${{ github.workspace }}/.targets/lanternreach
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       # The game is private: a fine-grained, read-only token (Contents: read, this repo only).
       # actions/checkout never prints it, and persist-credentials: false leaves it out of .git.
@@ -70,6 +71,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @spectra/web exec playwright install --with-deps chromium
+
+      # Spectra's own checks: the Gherkin linter over every feature file and the selector
+      # helpers (no browser, about a second). Once per night is enough.
+      - name: Framework checks (Gherkin standard, selector standard)
+        if: ${{ matrix.shard == 1 }}
+        run: pnpm test:framework
 
       - name: Generate the BDD tests
         run: pnpm --filter @spectra/web exec bddgen
@@ -108,11 +115,18 @@ jobs:
     needs: [web, mobile]
     if: ${{ !cancelled() }} # publish the report even when a suite failed
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+      actions: write # remove a stale github-pages artifact on re-runs
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -266,6 +280,8 @@ jobs:
   keepalive:
     if: ${{ github.event_name == 'schedule' }}
     runs-on: ubuntu-24.04
+    permissions:
+      actions: write
     steps:
       - name: Re-enable this workflow
         env:

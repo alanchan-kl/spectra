@@ -12,7 +12,7 @@ and publishes the results.
 | | |
 | --- | --- |
 | App under test | Lanternreach: web (2 phone sizes) and Android |
-| Web regression | 34 feature files, 174 scenarios, **348 runs** a night (8 game modules) |
+| Web regression | 34 feature files, 175 scenarios, **348 runs** a night (8 game modules) |
 | Mobile | Maestro smoke flow on the debug APK, built on CI |
 | Schedule | Nightly at **9 pm Malaysia time** (13:00 UTC), plus "Run workflow" by hand |
 | Reports | Allure on GitHub Pages: `/web/` and `/mobile/` |
@@ -33,7 +33,7 @@ and publishes the results.
   keeps its own steps, pages and fixtures under `projects/<name>/`. Code moves to `common/` only
   when a second project needs it.
 - **One selector standard.** Every element a test touches carries `data-testid="{type}-{name}"`
-  (`button-begin`, `text-day-label`, `row-hop-3`). Page objects build locators through typed
+  (`button-begin`, `text-grade`, `row-hop-3`). Page objects build locators through typed
   helpers, so a prefix outside the standard cannot be written. XPath is allowed, but it always
   starts from a test id and takes at most one step from it.
 - **Professional Gherkin, enforced.** Every feature has a user story; every scenario runs
@@ -95,7 +95,9 @@ Playwright starts its `npm run preview` server.
 | `ENV` | `dev`, `staging`, `prod` | `dev` |
 | `LANTERNREACH_DIR` | path to a Lanternreach checkout | `../lanternreach` |
 
-Lanternreach's `dev`/`staging` test the local preview build; `prod` tests the live site.
+Lanternreach's `dev`/`staging` test the local preview build; `prod` points the browser at the live
+site. Every env still needs a checkout (expected values come from the game's engine), so for
+`prod` check out the commit that is deployed.
 
 ## Repository layout
 
