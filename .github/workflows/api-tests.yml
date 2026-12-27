@@ -5,7 +5,7 @@ name: API Tests
 on:
   pull_request:
   workflow_dispatch:
-  workflow_call: # callable by the "E2E Suite + Unified Report" orchestrator
+  workflow_call: # callable from another workflow
 
 jobs:
   api:

@@ -1,74 +1,72 @@
-# Reporting & CI orchestration
+# Reporting & CI
 
 Read when touching Allure output, the GitHub Pages site, or `.github/workflows/`.
 For the emulator side of the mobile job, see [`mobile-maestro.md`](mobile-maestro.md).
 
-## Why there are TWO Allure reports
+## Workflows
 
-Web/API and mobile produce **structurally different** Allure results, so they're
-published as **two separate reports** on one GitHub Pages site (built by `report.yml`'s
-`report` job):
+| Workflow | Runs | What |
+|---|---|---|
+| `lanternreach-regression.yml` | nightly `0 13 * * *` (9 pm MYT) + "Run workflow" (input `ref`) | 4 web shards + Android → one Pages site |
+| `mobile-tests.yml` | called by the nightly; or by hand (input `ref`) | builds the game's debug APK, runs Maestro on an emulator |
+| `api-tests.yml` | pull requests + by hand | API demo; artifacts only, not published |
+| `performance-tests.yml` | by hand (`scenario` input) | k6 demo |
+
+No pull-request trigger runs the Lanternreach suite: the nightly is the regression, sized for the
+free plan (public repo, standard runners, 6 jobs at once).
+
+## The nightly (`lanternreach-regression.yml`)
+
+```
+web (shard 1/4 … 4/4) ─┐
+mobile (mobile-tests) ──┼─► report ─► Pages: /  /web/  /mobile/
+keepalive (schedule) ───┘ (independent)
+```
+
+- **Getting the game.** `actions/checkout` of `alanchan-kl/lanternreach` at `GAME_REF`
+  (`inputs.ref || 'master'`) into `.targets/lanternreach`, with the `LANTERNREACH_TOKEN` secret
+  (fine-grained, Lanternreach only, Contents: read) and `persist-credentials: false`. The token
+  is never echoed; spectra's logs and reports are public.
+- **Web job.** `SYSTEM=lanternreach`, `LANTERNREACH_DIR=$GITHUB_WORKSPACE/.targets/lanternreach`,
+  Node 24; `npm ci && npm run build` in the game; `bddgen`; `playwright test
+  --project=lanternreach-390 --project=lanternreach-360 --shard=N/4`. 2 workers and 1 retry on
+  CI. Uploads `allure-results-web-lanternreach-N` and `playwright-report-lanternreach-N`
+  (14 days; the HTML report embeds traces).
+- **Report job** runs even when a suite failed (`!cancelled()`), publishes, and then **fails the
+  run** if web or mobile was not `success`, so the nightly alert fires.
+- **Keepalive.** GitHub disables schedules after 60 days without a commit; on scheduled runs a
+  job calls `PUT …/actions/workflows/lanternreach-regression.yml/enable` to reset that.
+- `concurrency: lanternreach-regression` — a manual run never races the nightly to deploy.
+
+## Two Allure reports, one Pages site
 
 | Path | Source | Shape |
 |---|---|---|
-| `/web-api/` | Playwright + `allure-playwright` (native) | Rich — real **steps**, feature/story tree, screenshots |
-| `/mobile/` | Maestro → JUnit | **Flat** test cases, no steps (JUnit carries none) |
-| `/` | — | Landing page linking both |
+| `/web/` | Playwright + `allure-playwright` | Rich: Gherkin steps, Behaviors by feature/story, traces, screenshots |
+| `/mobile/` | Maestro → JUnit | Flat cases, no steps (JUnit carries none) |
+| `/` | landing page written by the report job | links both |
 
-**Local is different:** `pnpm report` builds **one** unified report from
-`allure-results/` as a dev convenience. The split is CI/published-only.
+- **Merge.** `download-artifact` with `merge-multiple` into `allure-results-web/` (4 shards;
+  Allure result files have unique names) and `allure-results-mobile/`. Maestro `--output`
+  filenames must stay unique for the same reason.
+- **History/trend.** Before `allure generate`, each report's `history/*.json` is fetched from
+  its own path on the live site (`$PAGES_URL/web/history/…`), so trends extend nightly. The first
+  run 404s harmlessly (`continue-on-error`).
+- **Environment widget.** Web: `fixtures/global-setup.ts` writes `environment.properties` from
+  `getConfig()`; the report job appends `Game.Ref`, `Spectra.Commit`, `CI.Run`. Mobile:
+  `Platform`, `Mobile.App` and the same provenance.
+- **`executor.json`** per report: build link and labelled trend points.
+- **Behaviors tab**: the auto fixture in `common/fixtures/base.ts` labels each scenario
+  `feature` = Feature, `story` = Scenario via `allure-js-commons`. `@allure.label.*` tags do
+  NOT work through playwright-bdd.
+- **Re-run safety**: a step deletes any stale `github-pages` artifact before upload.
+- **Retries** happen inside the run (Playwright `retries: 1` on CI), so Allure shows them under
+  Retries and flags flaky tests; the build adds one trend point.
 
-## Web/API report specifics
+**Local** `pnpm report` builds one report from `allure-results/` as a dev convenience.
 
-- **Behaviors tab** (Features by stories): an auto fixture in
-  `packages/web/fixtures/test.ts` labels every scenario `feature = <Gherkin Feature>`
-  and `story = <Scenario>` via `allure-js-commons` (a direct devDep — the
-  non-deprecated API). **`@allure.label.*` tags do NOT work through playwright-bdd.**
-- **Environment widget**: `fixtures/global-setup.ts` (config `globalSetup`) writes
-  `allure-results/environment.properties` from `getConfig()` — single source of truth,
-  no hardcoding.
-- **Native Playwright HTML report + trace viewer**: `playwright.config.ts` has the `html`
-  reporter; CI uploads `playwright-report-{web,api}-<system>-<env>` artifacts
-  (self-contained, embeds traces; `trace: retain-on-failure` on both projects). View with
-  `pnpm --filter @spectra/web exec playwright show-report <dir>`.
-- Failure classification → **Categories** (only populates when tests fail/break).
+## Owner set-up (once)
 
-## Mobile report specifics
-
-- Maestro emits JUnit:
-  `--format junit --test-suite-name "Mobile (Android) - <name>" --output allure-results/mobile-results-<slug>.xml`
-- **Case bodies are empty** — JUnit carries no steps. For rich mobile steps you'd need a
-  custom Maestro→Allure converter (no off-the-shelf one exists) or paid Maestro Cloud.
-- `mobile-tests.yml` is a **feature matrix**: suites `Login` (`--include-tags=login`) and
-  `Products` (`--include-tags=smoke,products`), each a parallel job on its own emulator.
-- **Allure groups suites by the `<testsuite name>` string across files** — same name =
-  one combined suite, distinct names = separate suites. The `--output` **filenames must
-  stay unique**, because `merge-multiple` overwrites same-named files.
-- `takeScreenshot` images upload as `mobile-screenshots-<slug>` artifacts, **separate
-  from Allure** — JUnit can't embed images.
-
-## Cross-cutting (per report, in `report.yml`)
-
-- History/trend seeded from each report's own Pages subpath (`/web-api/history/`,
-  `/mobile/history/`).
-- `executor.json` per report — build link plus ordered, labeled trend points.
-- `concurrency: pages` serializes deploys.
-
-## CI orchestration
-
-`report.yml` ("E2E Suite + Reports") runs `web`, `api` and `mobile-tests.yml`
-(all `workflow_call`-able) **in parallel**, then a `report` job builds **TWO** Allure
-reports into **ONE** Pages site.
-
-**Split download** — two dirs, each `merge-multiple`:
-- `allure-results-webapi/` ← `allure-results-web-*` + `allure-results-api-*`
-- `allure-results-mobile/` ← `allure-results-mobile-*`
-
-**Per report:** history seed + `executor.json` + `environment.properties` →
-`pnpm exec allure generate <dir> --clean -o site/<sub>` → landing `site/index.html` →
-a single `upload-pages-artifact` (path: `site`) + `deploy-pages`.
-
-`concurrency: pages` plus a "remove stale github-pages artifact" step (needs
-`actions: write`) make re-runs safe.
-
-**Triggers:** web/api keep `pull_request`; mobile is dispatch/call-only.
+1. Fine-grained token: Lanternreach only, Contents: Read-only → spectra secret `LANTERNREACH_TOKEN`.
+2. Spectra → Settings → Pages → Source: **GitHub Actions**.
+3. Scheduled and manual workflows run from the default branch only.

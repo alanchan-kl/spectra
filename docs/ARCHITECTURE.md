@@ -6,43 +6,40 @@ start writing tests. If you ever feel lost in the folder structure, start here.
 - **Project root:** the `spectra/` repo folder (the one containing `pnpm-workspace.yaml`).
 - **Golden rule:** open *this* folder as your VS Code workspace root, and run every
   `pnpm` command from inside it.
+- **App under test:** [Lanternreach](https://lanternreach.alanckl.com), a pixel rumour game
+  (web + Android). The API and performance layers keep small demos.
 
 ---
 
 ## 1. The big picture — one roof over four toolkits
 
-`spectra` is not one project. It's a **monorepo**: one roof over **four separate test
-packages**, each owning a different kind of testing. They share one config "brain".
+`spectra` is a **monorepo**: one roof over **four test packages**, each owning a different
+kind of testing. They share one config "brain".
 
 ```
 spectra/  ← pnpm workspace root (you run pnpm from HERE)
 │
 ├── packages/shared/        🧠 THE BRAIN — no tests, just config + data
-│                              "what URL? what creds? what environment?"
+│                              "which app? which URL? which environment?"
 │                              everyone imports from here as @spectra/shared
 │
-├── packages/web/           🌐 WEB + API tests (both live here, same Playwright runner)
-│                              language: Gherkin .feature files
+├── packages/web/           🌐 WEB + API tests (same Playwright runner, Gherkin)
+│     ├── common/              tier 1: what any app can use
+│     └── projects/<name>/     tier 2: one project (lanternreach, demo-api)
 │
-├── packages/mobile/        📱 MOBILE tests (Maestro)
-│                              language: YAML flows
+├── packages/mobile/        📱 MOBILE tests (Maestro YAML flows, one folder per project)
 │
-└── packages/performance/   ⚡ LOAD tests (k6)
-                               language: TypeScript scenarios
+└── packages/performance/   ⚡ LOAD tests (k6, the mock-API demo)
 ```
-
-Why split this way? Each layer uses a **different tool that speaks a different
-language**, so each gets its own folder. The only thing they all agree on is
-"ask `@spectra/shared` for the config." That seam is what holds it together.
 
 ```
                     ┌─────────────────────┐
                     │  @spectra/shared    │   getConfig() returns:
-                    │  (the brain)        │   • webBaseUrl / apiBaseUrl
-                    └─────────┬───────────┘   • appId  • credentials
+                    │  (the brain)        │   • system + its layers
+                    └─────────┬───────────┘   • webBaseUrl / apiBaseUrl / appId
                               │               • timeout / retries / headless
           ┌───────────────────┼───────────────────┐
-          │ imports           │ imports           │ (reads same env vars)
+          │ imports           │ app id via -e     │ (reads same env vars)
           ▼                   ▼                   ▼
    ┌────────────┐      ┌────────────┐      ┌──────────────┐
    │    web     │      │   mobile   │      │ performance  │
@@ -54,184 +51,212 @@ language**, so each gets its own folder. The only thing they all agree on is
                   Reporting: Allure (functional) + Grafana (perf)
 ```
 
-The `SYSTEM` / `ENV` / `PLATFORM` environment variables are the **single knob** that
-changes what everything points at. You never hardcode a URL in a test — you ask
-`getConfig()`.
+The `SYSTEM` / `ENV` environment variables are the **single knob** that changes what
+everything points at. You never hardcode a URL in a test — you ask `getConfig()`.
 
 | Env var | Values | Default | Controls |
 | --- | --- | --- | --- |
-| `SYSTEM` | `system-a`, `system-b` | `system-a` | Which target system (URLs, app IDs) |
-| `ENV` | `dev`, `staging`, `prod` | `dev` | Which environment of that system |
-| `PLATFORM` | `android`, `ios` | `android` | Which mobile app ID resolves |
-| `TEST_USERNAME` / `TEST_PASSWORD` | any | saucedemo demo creds | Login credentials |
+| `SYSTEM` | `lanternreach`, `system-a` | `system-a` | Which app (URLs, app ids, which layers exist) |
+| `ENV` | `dev`, `staging`, `prod` | `dev` | Which environment of that app |
+| `LANTERNREACH_DIR` | a path | `../lanternreach` | The game checkout the web suite builds and imports |
+| `PLATFORM` | `android`, `ios` | `android` | Which mobile app id resolves |
 
-Example: `SYSTEM=system-b ENV=staging pnpm test:web`
+Each system declares its **layers**: `lanternreach` has `web` + `mobile`; `system-a` (the
+demos) has `api` + `performance`. Playwright only creates the projects the active system has.
 
 ---
 
 ## 2. How ONE test flows through the layers (the key mental model)
 
-A web test is split across **4 files on purpose**, each with exactly one job. Here is
-the real login test, traced top to bottom.
+A web test is split across **files that each have one job**. Here is a real Lanternreach
+test, traced top to bottom.
 
 ```
 ┌─ 1. WHAT to test (business language) ──────────────────────────────┐
-│  packages/web/features/web/login.feature                           │
+│  projects/lanternreach/features/save/resume.feature                │
 │                                                                    │
-│    Scenario: Successful login with valid credentials               │
-│      Given I am on the login page          ◄── plain English       │
-│      When  I log in with valid credentials                         │
-│      Then  I should see the products page                          │
+│    Scenario: Whispering saves the game                             │
+│      Given I have started a new game        ◄── plain English      │
+│      When I play day 1 up to its night                             │
+│      Then the save matches the engine after day 1's whisper        │
 └───────────────────────────┬────────────────────────────────────────┘
                             │  each line is matched, by text, to…
                             ▼
 ┌─ 2. HOW each sentence maps to an action ───────────────────────────┐
-│  packages/web/step-definitions/web/login.steps.ts                  │
+│  projects/lanternreach/steps/game.steps.ts                         │
 │                                                                    │
-│    Given('I am on the login page', async ({ loginPage }) => {      │
-│      await loginPage.goto();              ◄── calls the page object │
-│    });                                                             │
-│    When('I log in with valid credentials', async ({loginPage}) =>{ │
-│      await loginPage.login(config.credentials.username, …)         │
-│    });                                     ▲                        │
-└────────────────────────────┬──────────────┼────────────────────────┘
-                            │              └── creds came from @spectra/shared
+│    When('I play day {int} up to its night', async ({ player }, day)│
+│      => player.playDay(player.run.steps[day - 1]))                 │
+│    Then("the save matches the engine after day {int}'s whisper",   │
+│      … expect(await player.readSave())                             │
+│            .toEqual(viaJson(player.run.afterWhisper[day - 1])))    │
+└────────────────────────────┬───────────────────────────────────────┘
+                            │  the expected save comes from the GAME's own engine (game.ts)
                             ▼
-┌─ 3. WHERE things are on the screen (selectors) ────────────────────┐
-│  packages/web/pages/login.page.ts   (a "Page Object")              │
+┌─ 3. WHERE things are on the screen (page objects) ─────────────────┐
+│  projects/lanternreach/pages/day.page.ts   extends BasePage        │
 │                                                                    │
-│    readonly username = this.page.locator('[data-test="username"]') │
-│    async login(user, pass) {                                       │
-│      await this.username.fill(user);     ◄── the ONLY file that    │
-│      await this.password.fill(pass);         knows CSS selectors   │
-│      await this.loginButton.click();                               │
-│    }                                                               │
-└────────────────────────────┬────────────────────────────────────────┘
-                            │  page objects are handed to steps via…
+│    readonly whisperButton = this.button('whisper');                │
+│    async talkTo(id) { await this.button(`townsperson-${id}`)… }    │
+│                         ▲                                          │
+│                         └── data-testid="button-whisper": the ONLY │
+│                             place that knows how to find elements  │
+└────────────────────────────┬───────────────────────────────────────┘
+                            │  page objects and the Player are handed to steps via…
                             ▼
-┌─ 4. WIRING — hands a fresh loginPage to every scenario ────────────┐
-│  packages/web/fixtures/test.ts                                     │
+┌─ 4. WIRING — fresh fixtures for every scenario ────────────────────┐
+│  projects/lanternreach/fixtures.ts                                 │
 │                                                                    │
-│    loginPage: async ({ page }, use) => use(new LoginPage(page))    │
+│    test = webTest.extend({ player: … new Player(page) })           │
 │    export const { Given, When, Then } = createBdd(test)            │
+│                   ▲                                                │
+│  common/fixtures/base.ts (webTest): page-error guard, Allure       │
+│  labels, layout audit — shared by every project                    │
 └────────────────────────────────────────────────────────────────────┘
 ```
 
-When you read a step like `async ({ loginPage }) => …`, that `loginPage` isn't magic —
-`fixtures/test.ts` constructs it fresh for each scenario and injects it. That's the
-whole trick.
+When you read `async ({ player }) => …`, that `player` isn't magic — `fixtures.ts`
+builds it fresh for each scenario and injects it. `Player` (`support/player.ts`) holds the
+session: the seed, the run being replayed, and the page objects for each screen.
 
-**Why 4 files instead of 1 script?** Because each layer changes for a different reason:
+**Why several files instead of one script?** Because each changes for a different reason:
 
-- The button's CSS changed → fix **only** the page object; every test keeps working.
+- The game moved a button → fix **only** the page object (or the app's testid).
 - New test case using existing steps → add **only** a Scenario; write zero code.
 - New kind of action → add **one** step definition, then reuse it forever.
+- The game's rules changed → expectations follow automatically: they come from the game's
+  engine through `game.ts`, not from numbers copied into tests.
 
-You can already see this reuse: `login.feature` has two scenarios but the single
-`login()` page method serves both the valid login and the `locked_out_user` case.
+### The auto-generated layer: `.features-gen/`
 
-### The auto-generated 5th layer: `.features-gen/`
-
-When you run a test, `bddgen` reads your `.feature` files and **auto-generates** real
-Playwright spec files into `.features-gen/`. It is gitignored and **you never touch
-it** — it's just the machine translation of your Gherkin into runnable code. Web/API
-test commands run `bddgen && playwright test`.
+`bddgen` reads your `.feature` files and **auto-generates** Playwright spec files into
+`.features-gen/<project>/`. It is gitignored and **you never touch it**. Test commands
+run `bddgen && playwright test`.
 
 ---
 
-## 3. Web & API — file linkage in detail
+## 3. Web & API — tiers, standards and linkage
 
-Both web and API live in `packages/web` and share one step/fixture pool.
-
-### 3.1 Who imports whom (static graph — follow the arrows)
+### 3.1 Three tiers
 
 ```
-                         @spectra/shared  (the brain: getConfig, types)
-                              ▲   ▲   ▲
-              imports getConfig│   │   │imports getConfig + types
-        ┌──────────────────────┘   │   └────────────────────────┐
-        │                          │                            │
-playwright.config.ts        login.steps.ts  ◄── for creds   posts.client.ts
-        │                          │                            ▲
-        │ scans → generates        │ imports Given/When/Then    │ class used by
-        ▼                          ▼                            │
-   .features-gen/            ┌──────────────────┐               │
-                            │ fixtures/test.ts │───────────────┘
-                            │   (THE HUB)      │  imports LoginPage,
-                            └──────────────────┘  InventoryPage, PostsClient
-                                   ▲   ▲                  │
-        imports Given/When/Then ───┘   └─── imports ──────┤
-        from the hub                                      ▼
-   login.steps.ts   posts.steps.ts            pages/login.page.ts
-                                              pages/inventory.page.ts
-                                                       │ extends
-                                                       ▼
-                                              pages/base.page.ts
+packages/web/
+├── common/                     TIER 1 — any web app, no project words
+│   ├── steps/screen.steps.ts     "I reload the page", "I go offline",
+│   │                             "the screen fits without sideways scroll", …
+│   ├── fixtures/base.ts          base test every project extends
+│   ├── pages/base.page.ts        BasePage: goto + selector helpers
+│   ├── selectors.ts              the selector standard as code
+│   └── support/                  layout audit, Gherkin linter
+├── framework/                  spectra's own tests of common/ (no browser)
+├── projects/
+│   ├── lanternreach/           TIER 2 — one project
+│   │   ├── features/<module>/    onboarding save day night endings journal town quality
+│   │   ├── steps/<module>/       domain sentences ("I whisper …", "the Journal …")
+│   │   ├── pages/                title day night ending journal menu (extend BasePage)
+│   │   ├── support/              Player, run plans, layout log, town and stage helpers
+│   │   ├── fixtures.ts           extends the common base test
+│   │   ├── game.ts               the ONLY file that imports the game's code
+│   │   ├── bdd.config.ts         its Playwright projects (390 and 360 phones)
+│   │   └── MAPPING.md, parity.ts every old game test → its scenario(s)
+│   └── demo-api/               the JSONPlaceholder example, same shape
+└── playwright.config.ts        builds projects from the active SYSTEM
 ```
 
-Two things to read off this:
+The rules:
 
-- **Everything that runs imports `Given/When/Then` from `fixtures/test.ts`** — never
-  from `playwright-bdd` directly.
-- **`fixtures/test.ts` is the only file that imports the page objects + client.** That's
-  how it can inject them. Add a new page object → register it here once.
+1. **A step's wording decides its tier.** Makes sense for any app → `common/`. Needs a
+   project word ("whisper", "Journal") → that project.
+2. **Selectors live only in page objects.** Common steps never hold a locator.
+3. **A project sees common steps plus its own, never another project's** (its BDD config
+   lists both folders), so two projects can each have "the Journal opens" without clashing.
+4. **A project's fixtures extend the common base test.**
+5. **Only `game.ts` touches the app's source.** If the game's code moves, one file changes.
+6. **Promote, don't pre-share.** A helper moves to `common/` when a second project needs it.
+7. **Adding a project** = a system file in `shared`, a folder under `web/projects/` (and
+   `mobile/flows/`), one line in the system registry. Nothing in `common/` changes.
 
-### 3.2 Run-time trace — the WEB path
+### 3.2 The selector standard
 
-Trace of `Given I am on the login page`:
+Every element a test touches carries `data-testid="{type}-{name}"` (the prism
+`test-selectors` standard, shared with the app code): `button-begin`, `text-day-label`,
+`row-hop-3`, `section-world`. `common/selectors.ts` holds the fixed type list; `BasePage`
+turns it into helpers, so a page object cannot write a prefix outside the standard or a raw
+testid string:
+
+```ts
+this.button('whisper')                                  // [data-testid="button-whisper"]
+this.row('hop', 3)                                      // row-hop-3
+this.all('row', 'hop-')                                 // every row-hop-*
+this.xpath('list', 'ending-check', "//li[@data-ok='false']")   // anchored, one hop
+```
+
+**XPath** is allowed but always **starts from a testid** and takes **at most one hop**
+(one axis step or one filter); positions, classes and styles are rejected. Needing a second
+hop means the app is missing a testid — add it to the app instead of lengthening the path.
+
+### 3.3 The Gherkin standard (enforced)
+
+`common/support/gherkin-style.ts` lints every `.feature` under `projects/` as part of
+`pnpm test:framework`:
+
+1. A Feature has a tag and a user story: `As a …` / `I want …` / `So that …`.
+2. Steps run **Given → When → Then**; And/But continue the keyword above and never start a
+   scenario.
+3. **Exactly one When block** and at least one Then; Given is optional.
+4. A Background holds Given steps only.
+5. No implementation words: click, testid, XPath, CSS, selector, locator.
+6. Scenario names are unique, start with a capital, and end without a full stop.
+
+A journey that used to check state midway becomes several scenarios, each building its
+context with Givens. That is why 119 old game tests became 174 scenarios.
+
+### 3.4 Run-time trace — the WEB path
 
 ```
-features/web/login.feature
-   "Given I am on the login page"
+features/save/resume.feature  "When I play day 1 up to its night"
         │  bddgen matches the text →
         ▼
-step-definitions/web/login.steps.ts
-   Given('I am on the login page', ({ loginPage }) => loginPage.goto())
-        │            ▲
-        │            └── loginPage injected by fixtures/test.ts (new LoginPage(page))
+steps/game.steps.ts   When(…, ({ player }, day) => player.playDay(…))
         ▼
-pages/login.page.ts
-   goto() → super.goto('/')
+support/player.ts     playDay → day.beginTheDay() → day.whisper(step)
         ▼
-pages/base.page.ts
-   goto('/') → page.goto('/')
+pages/day.page.ts     talkTo(target) → this.button(`townsperson-${id}`).click()
+        ▼
+common/pages/base.page.ts   button() → page.getByTestId('button-townsperson-pip')
         │
-        └── '/' resolves against baseURL = config.webBaseUrl
-            ← playwright.config.ts ← getConfig() ← @spectra/shared
+        └── page loaded from baseURL = config.webBaseUrl (localhost:4173, the game's
+            `npm run preview`, started by Playwright's webServer from LANTERNREACH_DIR)
 ```
 
-### 3.3 Run-time trace — the API path (mirror image, no browser)
-
-Trace of `When I request post 1`:
+### 3.5 Run-time trace — the API path (no browser)
 
 ```
-features/api/posts.feature
-   "When I request post 1"
+projects/demo-api/features/posts.feature   "When I request post 1"
         ▼
-step-definitions/api/posts.steps.ts
-   When('I request post {int}', ({ postsClient, apiWorld }, id) =>
-        apiWorld.lastResponse = postsClient.getPost(id))
-        │              ▲                    │
-        │  apiWorld ───┘ (fresh per scenario, carries the response to the Then step)
+projects/demo-api/steps/posts.steps.ts     postsClient.getPost(1)
         ▼
-api/posts.client.ts
-   getPost(id) → request.get(`/posts/${id}`)
-        │
-        └── baseURL = config.apiBaseUrl ← playwright.config.ts (project "api")
+projects/demo-api/api/posts.client.ts      request.get('/posts/1')
+        └── baseURL = config.apiBaseUrl (project "api", system-a)
 ```
 
-The API path uses `request` instead of `page`, and `apiWorld` to carry the response
-from a `When` step to the `Then` that asserts on it. Because it never touches the
-`page`-backed fixtures, **no browser is launched** — that's why API tests are fast.
-
-### 3.4 The trigger — how a `pnpm` command kicks it off
+### 3.6 The trigger
 
 ```
-pnpm test:web                          (from packages/web/package.json)
-   = bddgen          → reads features/ + steps/ (per playwright.config.ts),
-   │                   writes runnable specs into .features-gen/
-   && playwright test --project=web   → runs those specs
+pnpm test:lanternreach         (packages/web/package.json)
+   = SYSTEM=lanternreach bddgen          → .features-gen/lanternreach/
+   && SYSTEM=lanternreach playwright test --project=lanternreach-390 --project=lanternreach-360
 ```
+
+`playwright.config.ts` adds the Lanternreach projects only when `SYSTEM=lanternreach`, and the
+project has its own `tsconfig.json` left out of spectra's `tsc -b`, so spectra's default
+checks never need the private game.
+
+### 3.7 Parity: proving nothing was lost
+
+`MAPPING.md` lists every old Lanternreach browser test with the scenario(s) that replace it.
+`pnpm parity:lanternreach` fails on an unmapped test, a scenario that doesn't exist or sits in
+the wrong module folder, or a scenario no row names. It prints `parity: 119/119 mapped`.
 
 ---
 
@@ -242,95 +267,27 @@ linking mechanism is `runFlow` (one YAML file pulls in another).
 
 ```
 packages/mobile/
-├── config.yaml          ⚙️ workspace config: which flows + execution order
-├── flows/               📋 the TESTS (one file = one runnable test)
-│   ├── smoke.yaml
-│   ├── login.yaml
-│   ├── login-invalid.yaml
-│   └── products.yaml
-├── subflows/            🔁 reusable ACTIONS (the DRY layer — Maestro's "page objects")
-│   ├── launch.yaml          → cold start (clearState: true)
-│   ├── open-catalog.yaml    → warm launch + wait for "Products"
-│   └── login.yaml           → the login ACTION (menu → form → submit)
-└── apps/                📦 built app binaries (gitignored)
+├── config.yaml                  ⚙️ flows: "flows/*/*.yaml" (one folder per project)
+├── flows/
+│   └── lanternreach/smoke.yaml  📋 first launch → Day 1 → whisper → Night 1 log
+├── subflows/
+│   └── common/launch-clear.yaml 🔁 launch with cleared state (any app)
+└── apps/                        📦 local app builds (gitignored)
 ```
-
-### Linkage (every arrow is a `runFlow:`)
-
-```
-flows/smoke.yaml     └─ runFlow ─► subflows/launch.yaml
-flows/login.yaml     └─ runFlow ─► subflows/login.yaml ─runFlow─► launch.yaml
-flows/products.yaml  └─ runFlow ─► subflows/open-catalog.yaml
-```
-
-The reusable `subflows/login.yaml` action is parameterised (override creds via
-`runFlow.env`), so it can back a positive or a negative login test. `takeScreenshot` writes
-`screenshots/<flow>/<name>.png` (uploaded per suite in CI). The old broken
-`login-invalid.yaml` was **deleted**.
-
-> **Suites (CI):** `mobile-tests.yml` is a **feature matrix** — `Login`
-> (`--include-tags=login`) and `Products` (`--include-tags=smoke,products`), each a parallel
-> emulator job producing a real Allure suite. Allure groups by the `<testsuite name>` string
-> (same name across files = combined, distinct = separate; `--output` filenames stay unique).
 
 ### Key facts
 
-- **Selectors** are Android resource-ids (`nameET`, `passwordET`, `loginBtn`) or visible
-  text (`"Products"`) — never CSS. Discover them live with
-  `pnpm --filter @spectra/mobile studio`.
-- **`appId`** comes from `${APP_ID}`, injected by the package.json script
-  (`maestro test -e APP_ID=com.saucelabs.mydemoapp.android flows/`); `test:ios` passes
-  the iOS bundle id instead. Mobile does **not** import `@spectra/shared` — it mirrors
-  the same multi-system idea via that env flag.
-- **Run-time:** `maestro test … flows/` reads `config.yaml` for execution order, then
-  runs each flow top-to-bottom, inlining every `runFlow`.
-
-### Parallel execution (multiple devices)
-
-There are **two layers** of parallelism — don't conflate them:
-
-| Layer | Splits work across… | Mechanism |
-| --- | --- | --- |
-| **Device sharding** | N devices on **one machine** | Maestro flags |
-| **Job matrix** | N **CI runners** (1 emulator each) | GitHub Actions `matrix` |
-
-Maestro's sharding only sees devices connected to the *same* host; to scale across
-separate CI runners you use a job matrix.
-
-**Maestro flags** (verified on 2.6.0): `--shard-split N` splits the flows *evenly* across
-N connected devices (faster); `--shard-all N` runs the *whole* suite on *each* device
-(cross-device coverage); `--device "id1,id2"` pins specific devices. Flows must be
-**independent** to shard safely — Spectra's are (every flow self-launches via a subflow).
-
-**Local (2 emulators):** both instances of one AVD must be `-read-only` (a writable
-instance locks the AVD exclusively), on distinct ports:
-
-```powershell
-emulator -avd spectra_pixel -read-only -gpu auto -port 5554   # terminal 1
-emulator -avd spectra_pixel -read-only -gpu auto -port 5556   # terminal 2
-adb devices                                                   # both show "device"
-pnpm --filter @spectra/mobile test:parallel                   # = maestro --shard-split 2
-```
-`test:parallel` (split, for speed) and `test:all-devices` (`--shard-all`, for coverage)
-live in `packages/mobile/package.json`.
-
-**CI (`mobile-tests.yml`):** the `android` job is a **tag matrix** —
-`matrix.shard: [smoke, login, products]`. Each runner boots its own emulator and runs one
-tag group (`--include-tags=${{ matrix.shard }}`); free runners fit ~1 emulator, so the
-matrix *is* the parallelism (Maestro `--shard-split` inside one job buys nothing there).
-Two rules make the merge work, both because `report.yml` merges with `merge-multiple`
-(same-named files overwrite):
-1. unique JUnit per shard → `--output allure-results/mobile-results-${{ matrix.shard }}.xml`
-2. unique artifact per shard → `name: allure-results-mobile-android-${{ matrix.shard }}`
-
-`report.yml` needs no change — its `allure-results-*` + `merge-multiple` already gathers
-every shard, and `needs: [mobile]` waits for all matrix legs.
-
-> ⚠️ `--exclude-tags=negative` is currently applied (local scripts + CI login shard) to
-> **quarantine the broken `login-invalid` flow** — its assertion (`loginBtn` stays
-> visible) is wrong for this app build, which returns to the catalog after a bad login.
-> Remove the flag once the negative test is rewritten to check auth state (menu shows
-> `Log In` / no `Log Out`) rather than screen.
+- **The app** is Lanternreach's web build wrapped by Capacitor: a **WebView**. Maestro reads
+  it through Android accessibility, which shows visible text and `aria-label` but **not**
+  `data-testid`. So flows match visible text (regexes over the whole text:
+  `'Talk to Pip.*'`). Native apps would use `id:` with the same `{type}-{name}` value.
+- **`appId`** comes from `${APP_ID}`, passed with `-e APP_ID=app.lanternreach.game`
+  (the `lanternreach` system's `mobile.android`).
+- **The APK is built on CI** from the same game checkout:
+  `npm ci && npm run build && npx cap sync android && ./gradlew assembleDebug`.
+- **Parallelism on CI** is a job matrix in `mobile-tests.yml` (one emulator per runner);
+  each suite writes a uniquely named JUnit file so the report job can merge them.
+- Discover real labels live with `pnpm --filter @spectra/mobile studio`.
 
 ---
 
@@ -407,42 +364,18 @@ pnpm --filter @spectra/performance docker:load
 
 ## 6. ✅ Checklist: things to note when you start scripting
 
-In priority order:
-
-1. **Always run `pnpm` from inside `spectra/`**, never the parent `Workspace` folder
-   (otherwise: `ERR_PNPM_NO_PKG_MANIFEST`).
-
-2. **Never edit `.features-gen/`** — it's generated. Edit `.feature` files; `bddgen`
-   rebuilds the rest.
-
-3. **A new web/API test touches only 2–3 files (often just 1):**
-   - Reusing existing steps? → add a `Scenario` to a `.feature`, **write no code**.
-   - New action/sentence? → add one `Given/When/Then` in the matching `.steps.ts`.
-   - New element on screen? → add the locator to a `.page.ts`.
-   - **Never put a CSS selector in a step file** — that's the one rule the whole
-     design depends on. Selectors live in page objects only.
-
-4. **Import `Given/When/Then` from `../../fixtures/test`** — *not* from `playwright-bdd`
-   directly. That local import is what gives your steps the `loginPage` / `postsClient`
-   fixtures.
-
-5. **Never hardcode URLs, credentials, or environments.** Call `getConfig()` from
-   `@spectra/shared` (as the steps already do). To retarget tests, change the
-   `SYSTEM` / `ENV` env vars — not the test.
-
-6. **Reuse existing step text before writing a new step.** `playwright-bdd` matches by
-   the sentence string, so reuse `I am on the login page` rather than inventing
-   `I navigate to login`, or you create a duplicate step for the same behaviour.
-
-7. **VS Code's yellow "Undefined step" squiggle is cosmetic** (an extension config
-   quirk), not a test failure. The test run is the source of truth.
-
-8. **Mobile:** discover real selectors live with
-   `pnpm --filter @spectra/mobile studio` before writing taps — don't guess
-   resource-ids.
-
-9. **Fastest feedback loop:** `pnpm test:api` (no browser) is the quickest way to sanity
-   -check the Gherkin ↔ steps wiring before running the slower `pnpm test:web`.
+1. **Always run `pnpm` from inside `spectra/`** (otherwise `ERR_PNPM_NO_PKG_MANIFEST`).
+2. **Never edit `.features-gen/`** — edit `.feature` files; `bddgen` rebuilds the rest.
+3. **Put the scenario in its module folder** (`features/day/`, `features/journal/`, …) and
+   reuse existing step lines first.
+4. **A new web test touches 1–3 files:** a Scenario; a step if the sentence is new; a
+   page-object method if the element is new. **Never a selector in a step file.**
+5. **Missing testid?** Add `data-testid="{type}-{name}"` to the app, don't write a long XPath.
+6. **Import `Given/When/Then` from your project's `fixtures.ts`** — never from `playwright-bdd`.
+7. **Run `pnpm test:framework`** before the suite: it lints your Gherkin in seconds.
+8. **Never hardcode URLs or environments.** Ask `getConfig()`; switch with `SYSTEM` / `ENV`.
+9. **Expected values come from the app's engine** (`game.ts`), not copied numbers.
+10. **VS Code's "Undefined step" squiggle is cosmetic.** The test run is the truth.
 
 ---
 
@@ -452,11 +385,13 @@ In priority order:
 pnpm install                                                  # first time
 pnpm --filter @spectra/web exec playwright install chromium   # first time (browsers)
 
-pnpm test:api          # API Gherkin (no browser) — fastest
-pnpm test:web          # web Gherkin (headless Chromium)
-pnpm test:mobile       # Maestro flows (needs an emulator running)
-pnpm test:performance  # k6 smoke
-pnpm report            # build + open the unified Allure report
+pnpm test:framework      # spectra's own checks + Gherkin linter (seconds, no browser)
+pnpm test:lanternreach   # Lanternreach web regression, both phone sizes (~12 min)
+pnpm parity:lanternreach # old game tests → scenarios: 119/119
+pnpm test:mobile         # Maestro, Lanternreach (emulator running, APK installed)
+pnpm test:api            # API demo
+pnpm test:performance    # k6 smoke demo
+pnpm report              # build + open a local Allure report
 ```
 
 ---
@@ -465,250 +400,124 @@ pnpm report            # build + open the unified Allure report
 
 **Web / API**
 
-| You want to… | Open this | Example |
-| --- | --- | --- |
-| Add/adjust a test case | `packages/web/features/**/*.feature` | `features/web/login.feature` |
-| Define what a new sentence does | `packages/web/step-definitions/**/*.steps.ts` | `step-definitions/web/login.steps.ts` |
-| Add/fix a web selector or page action | `packages/web/pages/*.page.ts` | `pages/login.page.ts` |
-| Add/fix an API call | `packages/web/api/*.client.ts` | `api/posts.client.ts` |
-| Wire up a new page object / client | `packages/web/fixtures/test.ts` | — |
+| You want to… | Open this |
+| --- | --- |
+| Add/adjust a test case | `packages/web/projects/<name>/features/<module>/*.feature` |
+| Define what a new sentence does | `projects/<name>/steps/<module>/*.steps.ts` (or `common/steps/` if any app could use it) |
+| Add/fix how an element is found | `projects/<name>/pages/*.page.ts` |
+| Change what every page object can do | `common/pages/base.page.ts`, `common/selectors.ts` |
+| Change the Gherkin rules | `common/support/gherkin-style.ts` (+ `framework/gherkin-style.test.ts`) |
+| Wire a new fixture | `projects/<name>/fixtures.ts` |
+| Read the game's code for expectations | `projects/lanternreach/game.ts` (only there) |
+| Map an old test to scenarios | `projects/lanternreach/MAPPING.md` |
+| Add/fix an API call | `projects/demo-api/api/*.client.ts` |
 
 **Mobile (Maestro)**
 
-| You want to… | Open this | Example |
-| --- | --- | --- |
-| Add a mobile test | new `packages/mobile/flows/*.yaml` | `flows/products.yaml` |
-| Add/reuse a shared action | `packages/mobile/subflows/*.yaml` | `subflows/login.yaml` |
-| Change flow order / which flows run | `packages/mobile/config.yaml` | — |
-| Find a real selector id | `pnpm --filter @spectra/mobile studio` | — |
+| You want to… | Open this |
+| --- | --- |
+| Add a mobile test | `packages/mobile/flows/<project>/*.yaml` |
+| Add/reuse a shared action | `packages/mobile/subflows/{common,<project>}/*.yaml` |
+| Find a real label | `pnpm --filter @spectra/mobile studio` |
 
 **Performance (k6)**
 
-| You want to… | Open this | Example |
-| --- | --- | --- |
-| Add/adjust a load profile | `packages/performance/src/scenarios/*.ts` | `scenarios/load.ts` |
-| Change the shared user journey | `packages/performance/src/lib/journey.ts` | — |
-| Change pass/fail SLAs | `packages/performance/thresholds.ts` | — |
-| Change the target URL resolver | `packages/performance/src/config.ts` | — |
+| You want to… | Open this |
+| --- | --- |
+| Add/adjust a load profile | `packages/performance/src/scenarios/*.ts` |
+| Change the shared user journey | `packages/performance/src/lib/journey.ts` |
+| Change pass/fail SLAs | `packages/performance/thresholds.ts` |
 
 **Shared (all layers)**
 
-| You want to… | Open this | Example |
-| --- | --- | --- |
-| Change a target URL / app ID | `packages/shared/src/config/systems/*.ts` | `systems/system-a.ts` |
-| Change timeouts / retries per env | `packages/shared/src/config/environments/` | — |
-| Generate fake test data | `packages/shared/src/data/factories.ts` | — |
+| You want to… | Open this |
+| --- | --- |
+| Add a project / change its URLs or app ids | `packages/shared/src/config/systems/*.ts` + `systems/index.ts` |
+| Change timeouts / retries per env | `packages/shared/src/config/environments/` |
+| Generate fake test data | `packages/shared/src/data/factories.ts` |
 
 ---
 
-## 9. Setting / replacing the env in CI (GitHub Actions)
+## 9. CI (GitHub Actions)
 
-**Core idea:** tests read the target from environment variables at run time
-(`getConfig()` for web/API/shared; k6's `__ENV` for performance). You **never edit test
-code to switch system/env in CI — you set the variables in the workflow.** Precedence is
-always: *CI-set env var > built-in default*.
-
-### Where each variable is set
-
-| Variable | Layer | How CI supplies it |
+| Workflow | When | What |
 | --- | --- | --- |
-| `SYSTEM`, `ENV` | web, API, performance | job `env:` block (often matrix-fed) |
-| `TEST_USERNAME`, `TEST_PASSWORD` | web | GitHub **secrets** → mapped into `env:` |
-| `BASE_URL` | performance (k6) | `-e BASE_URL=…` flag on `k6 run` (wins over SYSTEM/ENV) |
-| `APP_ID` | mobile (Maestro) | `-e APP_ID=…` flag on `maestro test` (no SYSTEM/ENV) |
+| `lanternreach-regression.yml` | nightly 13:00 UTC (**9 pm Malaysia**) + by hand | 4 web shards + Android → one Pages report |
+| `mobile-tests.yml` | called by the nightly, or by hand | builds the APK, runs Maestro on an emulator |
+| `api-tests.yml` | pull requests + by hand | API demo |
+| `performance-tests.yml` | by hand | k6 demo |
 
-### Three patterns — all already used in this repo
-
-**1. Static** — hardcode in the job `env:` block (see `performance-tests.yml`):
-
-```yaml
-env:
-  SYSTEM: system-a
-  ENV: staging
+```
+           ┌─ web shard 1/4 ─┐
+nightly ───┼─ web shard 2/4 ─┤
+ 9 pm MYT  ├─ web shard 3/4 ─┼──► report ──► GitHub Pages  /  /web/  /mobile/
+           ├─ web shard 4/4 ─┤        └── fails the run if any suite failed
+           └─ mobile ────────┘
 ```
 
-**2. Matrix fan-out** — run several `system × env` combos in PARALLEL (see
-`web-tests.yml` / `api-tests.yml`). Add a combo by extending the arrays — no code change:
-
-```yaml
-strategy:
-  matrix:
-    system: [system-a, system-b]   # add system-b
-    env: [staging, prod]           # add prod  → 2×2 = 4 parallel jobs
-env:
-  SYSTEM: ${{ matrix.system }}
-  ENV: ${{ matrix.env }}
-```
-
-**3. Pick at trigger time** — `workflow_dispatch` inputs give a dropdown when you click
-"Run workflow" (`performance-tests.yml` does this for `scenario`; same shape for `ENV`):
-
-```yaml
-on:
-  workflow_dispatch:
-    inputs:
-      env: { type: choice, default: staging, options: [dev, staging, prod] }
-jobs:
-  web:
-    env:
-      ENV: ${{ github.event.inputs.env || 'staging' }}
-```
-
-### Credentials = secrets, never literals
-
-`TEST_USERNAME` / `TEST_PASSWORD` come from GitHub secrets, mapped into `env:`:
-
-```yaml
-env:
-  TEST_USERNAME: ${{ secrets.TEST_USERNAME }}
-  TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
-```
-
-Set them in **Settings → Secrets and variables → Actions**. An unset secret arrives as
-an empty string `""`; `getConfig()`'s `envOr()` helper treats empty as absent and falls
-back to the demo creds, so a missing secret won't silently log in blank.
-
-### Per-layer quirks
-
-- **Web / API** — a matrix-fed job `env:` is all you need; `getConfig()` does the rest.
-- **Performance (k6)** — k6 auto-copies OS env into `__ENV`, so job-level
-  `env: { SYSTEM, ENV }` reaches `apiBaseUrl()`. For a one-off target add
-  `-e BASE_URL=…` to `k6 run`. **Never point load at a public demo.**
-- **Mobile (Maestro)** — does *not* read SYSTEM/ENV. The target app is the
-  `-e APP_ID=…` flag on `maestro test` (Android pkg in CI); for iOS, pass the iOS bundle
-  id on a macOS runner.
-- **Orchestrator** — `report.yml` calls web/API/mobile as reusable workflows with
-  `secrets: inherit`, so secrets set once reach every called suite.
+- **The game is private; spectra is public.** CI checks the game out into
+  `.targets/lanternreach` with the `LANTERNREACH_TOKEN` secret (fine-grained, read-only, that
+  repo only), never printed and not kept in `.git` (`persist-credentials: false`).
+- **Variables** are set in each job's `env:` (`SYSTEM: lanternreach`, `LANTERNREACH_DIR`).
+  Mobile gets the app with `-e APP_ID=…`; k6 with `-e BASE_URL=…`.
+- **Free plan fit:** public repo → free standard runners; 6 jobs at once. No pull-request
+  trigger for the regression; the nightly is the safety net.
+- **Keepalive:** GitHub turns schedules off after 60 days without a commit; a small job
+  re-enables the workflow through GitHub's API on every scheduled run.
+- **Pick the game version** by hand: "Run workflow" → `ref` (branch, tag or commit).
 
 ---
 
-## 10. Setting / replacing the env locally (Windows)
+## 10. Setting the env locally (Windows)
 
-Same mechanism as CI — `getConfig()` reads `process.env.SYSTEM` / `ENV` — you just set
-the vars in your shell first. **The `SYSTEM=system-b … pnpm test:web` form in the README
-is bash; it does NOT work in PowerShell.** Use the syntax for your shell:
+`getConfig()` reads `process.env.SYSTEM` / `ENV` — set them in your shell first. The package
+scripts already set `SYSTEM=lanternreach` for you (pnpm's shell emulator makes the
+`VAR=value cmd` form work on Windows too). For one-off commands:
 
-**PowerShell** (the default shell here) — set `$env:` vars, then run:
+**PowerShell:**
 
 ```powershell
-$env:SYSTEM = "system-b"; $env:ENV = "staging"; pnpm test:web
+$env:SYSTEM = "lanternreach"; $env:LANTERNREACH_DIR = "C:\path\to\lanternreach"
+pnpm --filter @spectra/web exec playwright test --project=lanternreach-390 -g "Whispering"
+Remove-Item Env:SYSTEM, Env:LANTERNREACH_DIR   # back to defaults
 ```
 
-> ⚠️ `$env:` vars **persist for the whole terminal session** — every later `pnpm` run in
-> that window keeps using them. Clear them with:
-> ```powershell
-> Remove-Item Env:SYSTEM, Env:ENV   # back to defaults (system-a / dev)
-> ```
+> ⚠️ `$env:` vars **persist for the whole terminal session**.
 
-**Git Bash** — POSIX inline prefix (one-shot, scoped to just that command):
+**Git Bash:** `SYSTEM=lanternreach pnpm --filter @spectra/web exec bddgen`
 
-```bash
-SYSTEM=system-b ENV=staging pnpm test:web
-```
-
-**cmd.exe:**
-
-```cmd
-set SYSTEM=system-b && set ENV=staging && pnpm test:web
-```
-
-### Per-layer, locally
-
-- **Web / API** — set `SYSTEM` + `ENV` (and `TEST_USERNAME` / `TEST_PASSWORD` to override
-  creds). `getConfig()` does the rest.
-- **Performance (k6)** — prefer per-run `-e` flags (no session leak); `-e BASE_URL=…`
-  wins over SYSTEM/ENV. The `docker:load:mock` script already sets
-  `-e BASE_URL=http://mockapi`.
-- **Mobile (Maestro)** — ignores SYSTEM/ENV. Switch platform via the dedicated script
-  (`pnpm --filter @spectra/mobile test` = Android vs `test:ios`); override the app with
-  `-e APP_ID=…`.
-
-### Local vs CI — one mechanism, two ways to set it
-
-```
-       getConfig() reads process.env.SYSTEM / ENV   ← identical in both
-   ┌──────────────────────────┬──────────────────────────┐
-   │ LOCAL                     │ CI                        │
-   │ $env:SYSTEM = "..."       │ job  env:  SYSTEM: ...    │
-   │ (PowerShell, per session) │ (or matrix / dispatch)    │
-   └──────────────────────────┴──────────────────────────┘
-```
+- **Mobile (Maestro)** ignores SYSTEM/ENV; the app is the `-e APP_ID=…` flag.
+- **Performance (k6)** prefers per-run `-e` flags; `-e BASE_URL=…` wins over SYSTEM/ENV.
 
 ---
 
-## 11. Reporting: two Allure reports, history/trend & same-run reruns
+## 11. Reporting: two Allure reports, history & retries
 
-The suites publish **two Allure reports** on one GitHub Pages site — web/API and mobile
-produce structurally different results (web/API: rich Playwright/Gherkin *with steps*;
-mobile: flat JUnit, no steps), so they're kept separate. `report.yml`'s `report` job splits
-the downloaded `allure-results-*` artifacts into `allure-results-webapi/` and
-`allure-results-mobile/`, generates each (`allure generate <dir> -o site/<sub>`), writes a
-landing page, and deploys `site/` **once**:
+Web and mobile produce structurally different results (web: rich Gherkin *with steps*;
+mobile: flat JUnit, no steps), so the nightly publishes **two Allure reports** on one Pages
+site:
 
 ```
-<pages>/            → landing page (links both)
-<pages>/web-api/    → Web + API report (rich: steps, feature/story, traces)
-<pages>/mobile/     → Mobile report (flat suites: Login, Products)
+<pages>/          → landing page (links both)
+<pages>/web/      → Lanternreach web: Behaviors by feature/story, steps, traces, screenshots
+<pages>/mobile/   → Lanternreach Android: the Maestro suites
 ```
 
-One Pages site per repo → both ship in one deploy (subpaths); `concurrency: pages`
-serializes deploys. Each report keeps its **own** history, executor, and environment.
-(Local `pnpm report` still builds one unified report for dev convenience.)
+- **Shards merge** into one web report (`download-artifact` with `merge-multiple`).
+- **Trend/history** needs the previous report's `history/` copied in before
+  `allure generate`; the report job fetches it from each report's path on the live site, so
+  each trend grows night by night (the first run has nothing to fetch, harmlessly).
+- **Environment widget:** web values come from `getConfig()` (`fixtures/global-setup.ts`),
+  plus `Game.Ref`, `Spectra.Commit` and `CI.Run`; mobile shows `Platform` and `Mobile.App`.
+- **Behaviors tab:** the common base fixture labels every scenario
+  `feature` = Gherkin Feature, `story` = Scenario.
+- **Retries happen inside the run** (Playwright `retries: 1` on CI), so Allure shows each
+  attempt under Retries and marks the test **flaky** — one test, one trend point.
+- **Traces:** each shard also uploads its Playwright HTML report (traces embedded) for 14 days.
 
-### Trend/history — why it needs seeding
-
-Allure's **Trend** graphs are built from a `history/` folder that must be **carried over
-from the previous report**: you copy the last report's `allure-report/history/` into the
-new `allure-results/history/` *before* `allure generate`, and Allure extends the trend.
-Generate from a blank results dir and the trend only ever has one point — it looks empty.
-
-`report.yml` seeds it by fetching the previous `history/` from the **currently-published
-Pages site** before generating:
-
-```
-gh api repos/<owner>/<repo> pages → html_url (root)
-   └─ per report: curl <url>/<sub>/history/{history,history-trend,duration-trend,…}.json
-        └─ into allure-results-<sub>/history/  →  allure generate extends THAT report's trend
-   (<sub> = web-api | mobile — each report's trend accumulates independently)
-```
-
-It's `continue-on-error` so the very first run (nothing published yet) stays green. The
-official `actions/deploy-pages` flow is untouched — we add history *into* it, rather than
-regressing to a `gh-pages` branch.
-
-### Environment & executor (per report)
-
-- **Web/API** `environment.properties` is written by `fixtures/global-setup.ts` from
-  `getConfig()` — **web/API-only keys** (`SYSTEM`, `ENV`, `Web.BaseURL`, `API.BaseURL`).
-  **Mobile** gets its own (`Platform`, `Mobile.App`) written in `report.yml`. So each report's
-  Environment widget shows only its relevant variables (+ Commit/Branch/CI.Run provenance).
-- **`executor.json`** per report → the Executors widget + labeled, clickable Trend points
-  (build number, link to the CI run).
-- **Behaviors** (Features by stories, web/API only): the auto fixture in `fixtures/test.ts`
-  sets `feature` = Gherkin Feature, `story` = Scenario for every test.
-
-### Reruns of failed tests — handled *within the run*
-
-Failed tests re-run **inside the same CI run**, so every attempt lands in one
-`allure-results` set and Allure consolidates them natively via **Retries** (latest attempt
-= final status, the test is counted **once**, and the build contributes exactly **one**
-trend point). This is why there's no "partial report / only-the-latest-execution" problem —
-we never do a separate partial rerun that would need merging back.
-
-| Layer | Same-run rerun mechanism | Shown in Allure |
-| --- | --- | --- |
-| Web / API | Playwright `retries` (`playwright.config.ts` → `config.retries`: dev 0 / staging 1 / prod 2) | ✅ Retries tab + **flaky** badge per attempt |
-| Mobile | Maestro re-runs a failed flow by default (`disableRetries=false`) | ⚠️ JUnit carries **final status only** — no per-attempt tab |
-| Performance | n/a | n/a |
-
-So "rerun only the failed test, not the whole suite" is already true: Playwright re-runs
-just the failing test, inline. With history seeded (above), the **flaky/retries trend**
-then accumulates across builds — the real QE signal.
-
-> For coarser, free reruns you can also use GitHub's **Re-run failed jobs** — on the mobile
-> **feature matrix** it re-runs only the failed suite (e.g. just `Login`).
+Locally, `pnpm report` builds one unified report from `allure-results/`.
 
 ---
 
-> See also: `README.md` (full setup + perf workflow) and the `/spectra` playbook for
-> environment provisioning and CI details.
+> See also: `README.md`, and the `spectra` playbook (`.claude/skills/spectra/`) for the
+> standards in short form and environment provisioning.

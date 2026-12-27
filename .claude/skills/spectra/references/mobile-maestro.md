@@ -10,67 +10,66 @@ debugging the mobile CI job. For how mobile results reach Allure, see
 - **Android Studio + SDK** at `%LOCALAPPDATA%\Android\Sdk` (`ANDROID_HOME` set, user scope).
   Packages: `platform-tools`, `emulator`, `platforms;android-34`,
   `system-images;android-34;google_apis;x86_64`.
-- **AVD**: `spectra_pixel`.
+- **AVD**: `spectra_pixel`. Needs about 4 GB of free RAM; below that it fails to boot.
 - **Bundled JDK 21** at `%ProgramFiles%\Android\Android Studio\jbr` — set `JAVA_HOME` to it
-  for `sdkmanager`/`avdmanager`/maestro to avoid Java 24 warnings.
+  for `sdkmanager`/`avdmanager`/maestro/Gradle.
 
-## App under test
-
-Sauce Labs native **My Demo App**.
+## App under test: Lanternreach (Android)
 
 | | |
 |---|---|
-| APK | `packages/mobile/apps/mda-2.2.0-25.apk` (`apps/` is gitignored) |
-| Android pkg | `com.saucelabs.mydemoapp.android` — the **native** app, *not* `.rn` |
-| iOS bundle | `com.saucelabs.mydemo.app.ios` |
-| Login | `bob@example.com` / `10203040` |
-
-Verified Android resource-ids: menu = `menuIV`, username = `nameET`,
-password = `passwordET`, login = `loginBtn`, catalog title text = `Products`.
+| App id | `app.lanternreach.game` (from `packages/shared` system `lanternreach`, `mobile.android`) |
+| What it is | the game's web build wrapped by Capacitor: a WebView app |
+| Build | in the game: `npm ci && npm run build && npx cap sync android && (cd android && ./gradlew assembleDebug)` |
+| APK | `<game>/android/app/build/outputs/apk/debug/app-debug.apk` |
 
 ## Run locally
 
 ```cmd
-:: windowed + hardware GPU (fast, recommended)
 emulator -avd spectra_pixel -gpu auto
-:: headless (slow software GPU)
-emulator -avd spectra_pixel -no-window -gpu swiftshader_indirect
-adb devices                          :: expect emulator-5554  device
-pnpm --filter @spectra/mobile test
-pnpm --filter @spectra/mobile test:junit   :: writes JUnit (suite "Mobile (Android)") into ../../allure-results
+adb devices                                     :: expect emulator-5554  device
+adb install -r ..\lanternreach\android\app\build\outputs\apk\debug\app-debug.apk
+pnpm test:mobile                                :: = maestro test -e APP_ID=app.lanternreach.game flows/lanternreach
+pnpm --filter @spectra/mobile test:junit        :: JUnit into ../../allure-results
 ```
 
 ## Writing flows
 
-Drop a new `flows/<name>.yaml` — **what you write is what runs** (no codegen, unlike
-web/API). Discover real selectors with `pnpm --filter @spectra/mobile studio`. Reuse
-fragments via `runFlow: ../subflows/...` (`launch`, `login`, `open-catalog`).
-`takeScreenshot` writes to `screenshots/<flow>/<name>.png`.
+One folder per project: `flows/<project>/*.yaml`; shared fragments in `subflows/common/`
+(`launch-clear.yaml` = `launchApp` with `clearState`/`stopApp`), project fragments in
+`subflows/<project>/`. What you write is what runs (no codegen). `appId: ${APP_ID}` in every
+flow; tags select suites (`smoke`, `android`, `<project>`).
 
-`login-invalid.yaml` was **DELETED** (broken negative test); the `negative`-tag
-quarantine machinery is gone with it.
+**Selectors (prism test-selectors, mobile part):**
+- Native apps: `id:` with the same `{type}-{name}` value as the web testid (Android
+  `resource-id` / Compose `testTag`, iOS `accessibilityIdentifier`, React Native `testID`).
+- **WebView apps (Lanternreach):** Maestro reads the WebView through Android accessibility,
+  which exposes visible text and `aria-label`, not `data-testid`. Match `text:` (a regex that
+  matches the whole text, so `'Talk to Pip.*'`) or a stable `aria-label` the app gives every
+  element a flow taps. Escape `?` (`'First time in Lanternreach\?'`).
+- Relative selectors (`below`, `childOf`) at most one hop from an id or label; avoid `index:`.
+- Find real labels with `pnpm --filter @spectra/mobile studio`.
+
+The smoke flow: Tap to begin → first-time question → "I know the way" → Begin the day →
+Day 1 of 4 → talk to Pip → whisper "Corin slips out every night" → Night 1 log shows Pip.
+Pip is the whisper target, so he is hop 1 of the night log whatever the random seed does.
 
 ## Gotchas
 
-- **Headless software-GPU emulator is slow** — cold-start catalog render can exceed 60s.
-  Flows use `extendedWaitUntil`, and `products` uses a warm launch. Prefer `-gpu auto`
-  windowed.
-- **Maestro + Java 24** prints a harmless restricted-method warning. Use the bundled
-  JBR 21 to silence it.
+- **Clean install asks "First time in Lanternreach?"** (since game v1.2). Flows answer it.
+- **Headless software-GPU emulator is slow** — WebView + Pixi cold start can take a minute:
+  `extendedWaitUntil` with 30–60 s timeouts. Prefer `-gpu auto` windowed locally.
+- **Maestro + Java 24** prints a harmless restricted-method warning; use the bundled JBR 21.
 
-## CI (`reactivecircus/android-emulator-runner`)
+## CI (`mobile-tests.yml`, called by the nightly)
 
-- **Keep `maestro test` on ONE line.** The action mangles backslash line-continuations —
-  the flow path resolved to a bare `\`.
+- Checks out the private game to `.targets/lanternreach` (`LANTERNREACH_TOKEN`,
+  `persist-credentials: false`, input `ref`), Node 24 + JDK 21, builds the debug APK.
 - **Needs an Enable KVM udev step** or the emulator boots with `-accel off` and hangs at
-  `device offline`:
-  ```
-  echo 'KERNEL=="kvm",...MODE="0666"...' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-  # then udevadm reload + trigger
-  ```
-- The app isn't committed (`apps/` gitignored), so CI downloads the Sauce demo APK
-  (`saucelabs/my-demo-app-android` release `2.2.0` → `mda-2.2.0-25.apk`) and `adb install`s it.
-- `APP_ID=com.saucelabs.mydemoapp.android`.
-- Android emulator runs on free `ubuntu-latest` (Linux, 1× minutes). **iOS needs macOS
-  (10× minutes).**
-- `mobile-tests.yml` is dispatch/call-only — no `pull_request` trigger.
+  `device offline`.
+- `reactivecircus/android-emulator-runner@v2`, API 34, x86_64, `pixel_6`. **Keep `maestro test`
+  on ONE line** — the action mangles backslash continuations.
+- Matrix of suites (one emulator each); add a suite with `{ name, tags, slug }`. JUnit goes to
+  `allure-results/mobile-results-<slug>.xml` (unique names: the report job merges with
+  `merge-multiple`). Screenshots upload as `mobile-screenshots-<slug>`.
+- Android runs on free Linux runners. **iOS needs macOS (10× minutes)**; the job is commented out.
