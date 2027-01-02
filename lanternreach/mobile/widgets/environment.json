@@ -1,0 +1,1 @@
+[{"values":["android"],"name":"Platform"},{"values":["app.lanternreach.game"],"name":"Mobile.App"},{"values":["master"],"name":"Game.Ref"},{"values":["74a9cd7a70c001b3b3c71c32b3f7113470ba41be"],"name":"Game.Commit"},{"values":["3c7c2f87f28559db58a78d7297bc4af3597d63d4"],"name":"Spectra.Commit"},{"values":["#11"],"name":"CI.Run"}]

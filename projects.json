@@ -1,0 +1,38 @@
+{
+  "projects": {
+    "lanternreach": {
+      "platforms": {
+        "web": {
+          "status": "passed",
+          "counts": {
+            "failed": 0,
+            "broken": 0,
+            "skipped": 0,
+            "passed": 382,
+            "unknown": 0,
+            "total": 382
+          },
+          "finishedAt": "2027-01-02T19:12:24.918Z",
+          "ref": "master",
+          "commit": "74a9cd7a70c001b3b3c71c32b3f7113470ba41be",
+          "runUrl": "https://github.com/alanchan-kl/spectra/actions/runs/53342401302"
+        },
+        "mobile": {
+          "status": "passed",
+          "counts": {
+            "failed": 0,
+            "broken": 0,
+            "skipped": 0,
+            "passed": 1,
+            "unknown": 0,
+            "total": 1
+          },
+          "finishedAt": "2027-01-02T19:12:29.541Z",
+          "ref": "master",
+          "commit": "74a9cd7a70c001b3b3c71c32b3f7113470ba41be",
+          "runUrl": "https://github.com/alanchan-kl/spectra/actions/runs/53342401302"
+        }
+      }
+    }
+  }
+}

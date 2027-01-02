@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Spectra reports</title>
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#ffffff, #0d1117); --ink: light-dark(#101418, #e6edf3);
+          --soft: light-dark(#5b6672, #8b949e); --line: light-dark(#d9dee3, #30363d); --card: light-dark(#f6f8fa, #161b22);
+          --ok: light-dark(#1a7f37, #3fb950); --bad: light-dark(#cf222e, #f85149); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 16px; }
+  h1 { margin: 0 0 4px; font-size: 1.8rem; }
+  p.sub { margin: 0 0 24px; color: var(--soft); }
+  .card { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--line);
+          border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; }
+  .card.passed { border-left-color: var(--ok); } .card.failed { border-left-color: var(--bad); }
+  h2 { margin: 0 0 8px; font-size: 1.25rem; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 8px 0;
+         border-top: 1px solid var(--line); }
+  .name { font-weight: 700; min-width: 80px; color: var(--ink); }
+  .status { font-weight: 700; } .passed .status { color: var(--ok); } .failed .status { color: var(--bad); }
+  .meta, .counts { color: var(--soft); font-size: .92rem; } .meta a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Spectra reports</h1>
+  <p class="sub">Latest run of each project. Open a platform for its full Allure report.</p>
+<section class="card passed">
+    <h2>lanternreach</h2>
+    <ul>
+<li class="row passed">
+      <a class="name" href="./lanternreach/mobile/">Android</a>
+      <span class="status">✓ passed</span>
+      <span class="counts">1 passed of 1</span>
+      <span class="meta">
+        <time datetime="2027-01-02T19:12:29.541Z">2027-01-02T19:12:29.541Z</time>
+        · master <code>74a9cd7</code>
+        · <a href="https://github.com/alanchan-kl/spectra/actions/runs/53342401302">CI run</a>
+      </span>
+    </li>
+<li class="row passed">
+      <a class="name" href="./lanternreach/web/">Web</a>
+      <span class="status">✓ passed</span>
+      <span class="counts">382 passed of 382</span>
+      <span class="meta">
+        <time datetime="2027-01-02T19:12:24.918Z">2027-01-02T19:12:24.918Z</time>
+        · master <code>74a9cd7</code>
+        · <a href="https://github.com/alanchan-kl/spectra/actions/runs/53342401302">CI run</a>
+      </span>
+    </li>
+    </ul>
+  </section>
+</main>
+<script>
+  for (const t of document.querySelectorAll('time[datetime]')) {
+    const d = new Date(t.dateTime);
+    if (!isNaN(d)) t.textContent = d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+</script>
+</body>
+</html>
